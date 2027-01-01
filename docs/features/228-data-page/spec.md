@@ -249,7 +249,139 @@ DataOverview = {
 - ADR: bổ sung 228 trong `docs/architecture/adr/0086-operations-metrics.md`.
 
 ## UI
-Canvas epic: artboard `DuLieu`. Phần `f` chốt.
+Canvas: https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE (chung cho 228 và 018). Số liệu trên canvas là giả.
+
+### Hiểu người dùng
+- **Vai:** chỉ admin. Member không thấy trang này.
+- **Vào từ đâu:** dòng "Để biết" ở Cần xử lý, câu ở Tốc độ khi hàng đợi nghẽn, hoặc menu Vận hành. Thỉnh thoảng ghé, không dùng hằng ngày (giả định).
+- **Việc chính:** biết có phải lo dung lượng không, rồi quyết định với board không ai mở. Xong khi board đó rời bảng và có câu kết quả.
+- **Lần đầu sau deploy:** chưa có tốc độ tăng (cần 14 ngày) và chưa nêu được board nào (cần 30 ngày). Trang phải nói rõ "chưa biết", không được nghe như "không có vấn đề".
+- **Dễ làm sai:** bấm Gỡ khi chỉ muốn thôi tốn lượt dịch. Vì vậy Tạm dừng là nút viền, Gỡ chỉ là nút chữ, và hộp Gỡ nhắc lại cách kia.
+- **Dễ hiểu lầm:** tưởng chỗ trống trong file là rác, hoặc dọn xong mà file không nhỏ lại là hỏng.
+- **Giả định:** admin biết "issue", "board", "file cấu hình". Admin không nhất thiết biết "job" hay "cache".
+
+### Artboard
+- Cả trang: `Main` (rộng sáng), `DuLieuToi`, `DuLieuHep` (480), `DuLieuHepToi`.
+- Câu đầu trang: `CanLo`, `ODiaGanDay`, `ChuaDuSoDo`, `NhoDi`, `KhongDocODia`.
+- Khối trống: `KhongDoTungLoai`, `TrongChuaDem`, `TrongChuaDu`, `TrongDeuMo`.
+- Gỡ board: `HopGo`, `HopGoLoi`, `DaGo`.
+- Tải và lỗi: `DangTai`, `LoiTai`, `LoiTaiLai`.
+- Trang khác: `CanXuLy`, `TocDo`.
+
+### Bố cục
+Một cột theo `ops.page` (gap 32). Trang không có nút primary.
+1. **Đầu trang:** câu chính `t-title-page`; câu tốc độ `t-body`; dòng phụ `t-meta` `--ink-muted`.
+2. **Dữ liệu nào chiếm chỗ:** mỗi loại một hàng, gồm tên và mô tả, thanh ngang, cỡ, %.
+   - Xếp theo cỡ giảm dần, "Chỗ trống trong file" luôn cuối.
+   - Một màu `--ai` cho mọi loại. `free` dùng nền `--surface-2`, viền `--border-strong`. Thanh `aria-hidden`; loại dài nhất chiếm hết bề rộng.
+   - Dưới 900px thanh xuống dưới chữ.
+3. **Board không ai mở:** `ops.table` + `ops.stack`.
+   - Cột: Board / Lần mở cuối 132 / Đang giữ 120 / Đã dịch 30 ngày qua 112 / Ai đang xem được 172 / Thao tác 148.
+   - Nút "Tạm dừng quét" secondary, "Gỡ board" ghost.
+4. **Board đang tạm dừng quét:** của 018, chỉ hiện khi danh sách khác rỗng.
+
+### Copy: câu đầu trang
+Làm tròn: từ 10 trở lên là số nguyên, dưới 10 một số lẻ, dấu phẩy.
+
+| Trường hợp | Câu chính | Câu tốc độ |
+|---|---|---|
+| Không lo | App đang lưu 30 MB, chưa cần lo về dung lượng | Tăng khoảng 6,2 MB mỗi tháng. Giữ tốc độ này thì sau một năm khoảng 105 MB. |
+| `tight`, ổ từ 5 GB, có `monthsLeft` | App đang lưu 4,2 GB, ổ đĩa chỉ còn đủ khoảng 4 tháng | Tăng khoảng 410 MB mỗi tháng. Tính cả 11 bản sao lưu, mỗi bản to bằng dữ liệu app, thì ổ đĩa vơi khoảng 4,8 GB mỗi tháng. |
+| `tight`, ổ dưới 5 GB (kể cả `growth: null`) | Ổ đĩa của máy chạy app chỉ còn trống 3,1 GB | App đang lưu 30 MB, 11 bản sao lưu chiếm 312 MB. Nên dọn ổ đĩa đó trước: đầy thì app không lưu được gì nữa. |
+| `growth: null`, không `tight` | App đang lưu 30 MB, chưa cần lo về dung lượng | Chưa biết tăng bao nhiêu mỗi tháng: cần số đo của ít nhất 14 ngày. |
+| Nhỏ đi | (như không lo) | Nhỏ đi khoảng 2,3 MB mỗi tháng. |
+| Không đổi (làm tròn ra 0) | (như không lo) | Gần như không đổi trong 30 ngày qua. |
+| `disk: null` | App đang lưu 30 MB | (theo `growth`; không nói "chưa cần lo") |
+
+`monthsLeft` bằng 0 mà ổ vẫn từ 5 GB trở lên: câu chính là "App đang lưu X, ổ đĩa còn chưa đủ 1 tháng".
+
+**Dòng phụ** (ghép theo thứ tự, thiếu dữ liệu thì bỏ câu đó):
+- Còn trống:
+  - `monthsLeft` trên 24: "Ổ đĩa của máy chạy app còn trống 212 GB, đủ dùng hơn 2 năm nữa."
+  - 12 đến 24: "…, đủ dùng khoảng N tháng nữa."
+  - Không có `monthsLeft`: "Ổ đĩa của máy chạy app còn trống 212 GB."
+- Sao lưu: "Có 11 bản sao lưu chiếm 312 MB, mỗi bản to bằng dữ liệu app." / `null` hoặc 0: "Chưa thấy bản sao lưu nào."
+- Cần lo theo tháng: "Ổ đĩa của máy chạy app còn trống 25 GB. Số tháng tính tới lúc chỉ còn 5 GB, mốc app bắt đầu nhắc. Dọn ổ đĩa đó, hoặc dừng quét board không ai mở để app tăng chậm lại." Câu cuối bỏ vế "hoặc…" khi không có board nào như vậy.
+- Ổ dưới 5 GB: nếu `growth: null` thì "Chưa biết app tăng bao nhiêu mỗi tháng: cần số đo của ít nhất 14 ngày.", nếu có `growth` thì "Tăng khoảng X mỗi tháng."
+- `disk: null`: "Chưa đọc được ổ đĩa của máy chạy app, nên chưa biết còn đủ chỗ bao lâu."
+- Luôn kết bằng "Số đo trễ tối đa 5 phút."
+
+### Copy: loại dữ liệu
+Tiêu đề "Dữ liệu nào chiếm chỗ".
+
+| `data-kind` | Tên | Mô tả |
+|---|---|---|
+| `issue_content` | Nội dung issue | Bản gốc của issue và bình luận |
+| `issue_translation` | Bản dịch | Bản tiếng Việt đang hiện |
+| `translation_cache` | Bản dịch lưu sẵn | Để không phải dịch lại nội dung giống nhau |
+| `personal` | Dữ liệu cá nhân | Todo, worklog, memo Slack của từng người |
+| `other` (gộp `issue_list` + `metrics` + `other`) | Khác | Danh sách board và issue, tài khoản, cài đặt, tin nhắn, số đo của khu Vận hành |
+| `free` | Chỗ trống trong file | App dùng lại cho dữ liệu mới, không cần dọn. Xoá dữ liệu thì phần này tăng, file không nhỏ lại. |
+
+`kinds: null`: "Chưa xem được từng loại: máy chạy app cần Node 22.16 trở lên. Tổng ở đầu trang vẫn đúng."
+
+### Copy: board không ai mở
+- **Câu dẫn:** "Đã quá 30 ngày không ai mở, nhưng app vẫn quét và dịch. Tạm dừng quét thì giữ nguyên dữ liệu và quét lại được; gỡ board thì xoá hẳn. Bạn mở board ra xem cũng tính là có người mở: 30 ngày sau board mới được nêu lại."
+- **Lần mở cuối:** "17/08" + "38 ngày trước". Khi `lastOpenedOn: null`: "Chưa ai mở từ 20/08" + "35 ngày".
+- **Đang giữ:** "148 issue" + "3,4 MB chữ". **Đã dịch:** "96 mục". **Người xem:** các tên cách nhau dấu phẩy; rỗng thì "Chỉ admin".
+- **Nút:** "Tạm dừng quét", "Gỡ board". Khi `removable: false`, thay nút gỡ bằng chữ "Gỡ trong file cấu hình".
+- **Dưới bảng:** "Chỉ tính issue không nằm trên board nào khác app đang theo dõi, vì đó là phần bớt được khi dừng hay gỡ."
+- **Trống, `countedSince: null`:** "App chưa ghi được lần mở board nào. Từ lúc có người mở board đầu tiên, cần 30 ngày để biết board nào không ai mở."
+- **Trống, chưa đủ 30 ngày:** "Chưa biết: app mới đếm từ 10/09. Sớm nhất là 10/10 trang này mới nêu được board không ai mở." (`countedSince` + 30)
+- **Trống, đã đủ 30 ngày:** "Không có board nào đang quét mà quá 30 ngày không ai mở." Không dùng "board nào cũng có người mở": câu đó sai khi có board tạm dừng hoặc mới thêm.
+
+### Copy: hộp Gỡ board (`ProjectRemoveDialog` có sẵn)
+Giữ nguyên copy cũ, chỉ đổi hai chỗ:
+- Dòng member thêm tên: "3 member mất quyền xem board này: minh-anh, hoang-nam, thu-ha."
+- Trong khung "Không hoàn tác được", sau "Dữ liệu đã xoá không lấy lại được." thêm "Chỉ muốn app thôi tốn lượt dịch thì dùng Tạm dừng quét." Câu cũ đứng sau đó trong component (nếu có) giữ nguyên.
+
+Lỗi trên canvas ("Không gỡ được board. Chưa có gì bị xoá, hãy thử lại.") là minh hoạ; dùng copy lỗi có sẵn của component.
+Xong: "Đã gỡ board Portal cũ: xoá 148 issue, giữ 12 issue còn trên board khác."
+
+### Copy: tải và lỗi
+- Đang tải: "Đang đo dữ liệu…"
+- Lỗi tải: "Không tải được số liệu" / "Kiểm tra app còn chạy trên máy admin rồi thử lại." / nút "Thử lại"
+- Tải lại lỗi, còn số cũ: badge "Không tải lại được, đang hiện số cũ" + "Thử lại"
+
+### Copy: trang khác
+**Cần xử lý** (nhóm Để biết, `idle_board`):
+- Tiêu đề "2 board không ai mở quá 30 ngày: Portal cũ, 在庫管理システム 2024". Quá 3 board: nêu 3 tên rồi "và N board khác". Một board: "Board Portal cũ không ai mở quá 30 ngày".
+- Việc nên làm: "App vẫn quét và dịch các board này. Không cần nữa thì tạm dừng quét hoặc gỡ." Một board: "…dịch board này…".
+- Vì sao: "Lần mở cuối: Portal cũ 38 ngày trước; 在庫管理システム 2024 chưa ai mở trong 35 ngày qua."
+- Link "Mở trang Dữ liệu" tới `/admin/data`.
+
+**Tốc độ** (chỉ khi `queue.over` và `idleBoards` khác rỗng):
+- "6 trong 9 là của board không ai mở: Portal cũ (4), 在庫管理システム 2024 (2). Tạm dừng quét các board đó thì hàng đợi ngắn lại."
+- Link "Mở trang Dữ liệu" đứng cạnh "Mở Hàng đợi dịch".
+
+### testid (mới, trừ chỗ ghi "có sẵn")
+- **Khung trang:** `nav-data`, `data-page`, `data-loading`, `data-error`, `data-retry`, `data-refresh-error`.
+- **Đầu trang và loại:** `data-summary`, `data-growth`, `data-note`, `data-kinds` (ul), `data-kind`[`data-kind`], `data-kinds-empty`.
+- **Bảng board:** `data-idle` (table), `data-idle-board`[`data-seq`], `data-idle-pause`, `data-idle-remove`, `data-config-note`, `data-idle-note`, `data-idle-empty`[`data-reason`=`not_started`|`counting`|`none`], `data-removed`.
+- **Trang khác:** `speed-idle-boards`, `speed-data-link`; có sẵn: `attention-item[data-kind=idle_board]`.
+- **Hộp gỡ:** giữ bộ `project-remove-*` có sẵn.
+- Nút trong bảng có `aria-label` kèm tên board ("Gỡ board Portal cũ"). Tên board gốc Nhật có `lang="ja"`.
+
+Icon menu, 16px, nét 1.5: `M2.5 4c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2zM2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2`
+
+### Bàn phím, focus
+- Mở hộp Gỡ: focus ở Huỷ (như hiện có). Esc hoặc Huỷ: về nút đã mở.
+- Gỡ xong: đóng hộp, tải lại trang một lần, focus về h2 "Board không ai mở" (`tabindex=-1`), câu kết quả `role="status"` ngay dưới h2. Câu ở lại tới thao tác kế hoặc khi rời trang.
+- Lỗi trong hộp: `role="alert"`, hộp vẫn mở, focus ở nút xác nhận.
+- Thử lại tải thành công: focus về h1.
+
+### Lệch, làm rõ, đề xuất
+1. **Thanh xếp nhiều màu của canvas epic đổi thành hàng ngang một màu.** Token không có bộ màu cho 6 loại, và hàng ngang đọc được cả tên lẫn số. Khuyến nghị: nhận.
+2. **Hộp Gỡ board đổi hai chỗ** (ở trên). API xem trước chỉ trả *số* member, nên cần prop tên tuỳ chọn, lấy từ `members` của `/api/admin/data`. Câu dẫn sang Tạm dừng hiện ở mọi nơi dùng hộp, chỉ cho admin vì member không tạm dừng được. Nếu e2e 120a khoá nguyên văn thì cần re-lock. Khuyến nghị: làm.
+3. **e2e 224–227 khoá danh sách menu:** phải re-lock để thêm `nav-data`.
+4. "Lượt dịch mỗi tuần" của canvas epic đổi thành "Đã dịch 30 ngày qua", đúng lưu ý của spec.
+5. Link "Mở trang Dữ liệu" ở Tốc độ là thêm nhỏ. Khuyến nghị: làm, vì câu đó bảo người ta tạm dừng thì phải có đường đi.
+6. Không dựng khối dọn dữ liệu cũ (của 230). Token: không thiếu.
+
+### Quyết ở GATE 2
+Nhận cả 5 đề xuất trên. Riêng câu "Chỉ muốn app thôi tốn lượt dịch thì dùng Tạm dừng quét." trong hộp Gỡ board là một đoạn riêng đứng sau câu đã khoá ở e2e 120a, chỉ hiện với admin; tên member chỉ có khi mở hộp từ trang Dữ liệu. Nhờ vậy e2e 120a không phải đổi vì hộp này.
+
+Lượt mở theo board (AC-12): đổi board luôn đi qua màn `/projects` rồi mới quay về, nên đã là lượt mở mới của 220; không cần thêm gì cho ca "đường dẫn không đổi".
 
 ## Hiệu năng
 - Cỡ dữ liệu: đo từng loại phải đọc mọi trang của `app.db`. Đo trên máy cloud, file đã nằm trong bộ nhớ đệm: 32 MB mất 5 ms, 315 MB mất 48 ms, 1 GB mất 150 ms. App đứng trong lúc đó, chỉ khi admin mở trang. Lần đọc đầu chậm hơn: 1,2 GB mất khoảng 0,7 giây (người review đo trên máy cloud). Chưa đo trên máy thật.
@@ -283,3 +415,4 @@ Không.
 | 6 Review | 2027-01-01 | Người review độc lập (kiêm soát giải pháp): giải pháp ổn, không must-fix, 3 should-fix, 6 nit; đã sửa hết. Đáng nhớ: `removalPlan` chậm theo bình phương số issue (20.000 issue mất 1,5 giây, nay 6 ms; dùng chung với gỡ board 120a, kết quả không đổi); tốc độ tăng có thể bị thổi lên khi app tắt lâu ngay sau ngày đo đầu; phần `f` phải gửi cả `board` và `issue` khi mở khung đọc |
 | 5 Verify | 2027-01-01 | CI PR #62 ở `2c613946`: checks, e2e 1–3, verify đều xanh |
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc admin mở cũng tính là board có người mở. Danh sách ở file chiến dịch |
+| 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |

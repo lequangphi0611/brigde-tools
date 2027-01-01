@@ -47,7 +47,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | ✅ (story còn mở, đóng ở 018f) | 926316cb |
 | 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
 | 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
-| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | chờ (15b) | |
+| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | đang làm (một canvas chung) | |
 | 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (17) | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |

@@ -207,7 +207,104 @@ Tool `translator`, mức `write` (chỉ admin). Thân strict `{ "paused": boolea
 - ADR: `docs/architecture/adr/0088-pause-board-scan.md`.
 
 ## UI
-Canvas epic: artboard `DuLieu` có nút Tạm dừng quét. Phần `f` chốt.
+Canvas: https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE (chung cho 228 và 018). Số liệu trên canvas là giả.
+
+### Hiểu người dùng
+- **Admin:** đang xem board không ai mở, hoặc ở trang Project. Muốn app thôi tốn lượt dịch mà không mất gì. Xong khi board ghi "Tạm dừng quét từ…".
+- **Member:** mở board như thường, không biết ai đã tạm dừng. Cần biết nội dung là của lúc nào, và cách lấy bản mới cho **một** issue. Không tự bật quét lại được.
+- **Dễ nhầm:** "Tạm dừng quét" (một board) với "Tạm dừng hàng đợi" (mọi board). Vì vậy luôn viết đủ "quét" hoặc "hàng đợi".
+- **Điều admin sợ khi quét lại:** mọi người nhận dồn thông báo, hoặc tốn nhiều lượt dịch. Hộp nói thẳng cả hai.
+- **Đường quay lại:** tạm dừng và quét lại đều đảo được, nên nút xác nhận là primary, không phải màu nguy hiểm.
+- **Giả định:** member hiểu từ "quét"; câu đi kèm vẫn nói rõ hậu quả. Cần user xác nhận.
+
+### Artboard
+- Hộp: `HopTamDung`, `HopTamDungGui`, `HopTamDungLoi`, `HopQuetLai`, `HopQuetLaiLoi`.
+- Khối ở trang Dữ liệu: `SauTamDung`, `ChoQuetLai`, `ChoQuetLaiToi`, `QuetXong`.
+- Trang Project: `Project`, `ProjectToi`, `ProjectHep`.
+- Đọc: `InboxMember`, `InboxHepToi` (admin), `Backlog` (admin), `BacklogCho`, `Issue` (member), `IssueHep`, `KhungDoc` (tối), `IssueDangTai`, `IssueDaTai`, `IssueLoiTai`.
+- Khác: `HangDoi`, `TinhTrang` (đề xuất).
+
+### Bố cục
+- **Hai hộp:** `Dialog` 480, ba gạch đầu dòng, Huỷ + primary. Một component dùng chung cho trang Dữ liệu và Project.
+- **Khối ở trang Dữ liệu:** bảng Board / Trạng thái 244 / Đang giữ / Ai đang xem được / Thao tác. Bỏ cột đã dịch.
+- **Project:** board đang quét không ghi gì. Trạng thái nằm dưới tên board; nút ghost trong cột Thao tác, giữa công tắc Hạn chế và Gỡ board (khi có "Quy tắc đóng" thì đứng sau nó).
+- **Inbox, Backlog:** một dòng nền `--surface-1` (badge + câu) giữa bộ lọc và danh sách, tối đa 880px; màn hẹp thì badge lên trên. Vẫn hiện khi danh sách rỗng.
+- **Trang issue, khung đọc:** `Notice` trung tính, cùng chỗ với `QueuePausedNote`; đứng sau "đóng", trước "hàng đợi tạm dừng".
+- **Badge:** "Tạm dừng quét" neutral (`--status-paused`), "Chờ quét lại" warning. Không vòng xoay.
+
+### Copy: hai hộp
+| | Tạm dừng | Quét lại |
+|---|---|---|
+| Tiêu đề | Tạm dừng quét board Portal cũ? | Quét lại board Portal cũ? |
+| Gạch 1 | App thôi lấy nội dung mới từ GitHub và thôi tự dịch board này. | App lấy mọi thay đổi từ 14:20 ngày 12/09 tới giờ và dịch bù các issue đang mở. |
+| Gạch 2 | Ai đang có quyền vẫn đọc được, nhưng nội dung dừng ở lúc này. | Dừng càng lâu thì càng nhiều lượt dịch. App không biết trước là bao nhiêu. |
+| Gạch 3 | Bản dịch đang chờ được giữ lại, chưa dịch. | Phần dịch bù không gửi thông báo cho ai. Thay đổi sau đó lại báo như thường. |
+| Câu cuối | Quét lại lúc nào cũng được. | (không có) |
+| Nút | Huỷ / Tạm dừng quét / Đang tạm dừng… | Huỷ / Quét lại / Đang bật… |
+| Lỗi | Không tạm dừng được, app vẫn đang quét board này. Hãy thử lại. | Không bật quét lại được, board vẫn đang tạm dừng. Hãy thử lại. |
+| 404 | Board này không còn trong app. Hãy tải lại trang. | (như bên) |
+| Xong | Đã tạm dừng quét board Portal cũ. | Đã bật quét lại board Portal cũ. App đang chờ lượt quét tới. |
+
+Bấm Tạm dừng khi đang `catching_up`: cùng hộp; câu lỗi bỏ vế "app vẫn đang quét board này".
+
+### Copy: trang Dữ liệu
+- Tiêu đề "Board đang tạm dừng quét". Câu dẫn: "App không lấy nội dung mới và không tự dịch. Người có quyền vẫn đọc được nội dung tới lúc tạm dừng."
+- `paused`: "Tạm dừng quét" + "từ 14:20 ngày 12/09, quan-tri bấm". `pausedBy: null` thì bỏ vế sau dấu phẩy. Nút "Quét lại".
+- `catching_up`: "Chờ quét lại" + "Thường mất vài phút. Lâu hơn thì xem trang Tình trạng: có thể GitHub đang lỗi." Link tới `/status`. Nút "Tạm dừng quét".
+- **Chỉ một câu cho cả lúc bình thường lẫn lúc kéo dài:** API không trả thời điểm bấm Quét lại, nên web không biết đã chờ bao lâu. Không đặt đồng hồ.
+- Cả hai trạng thái có "Gỡ board" nếu `removable`, không thì "Gỡ trong file cấu hình".
+- Quét bù xong: "App đã quét lại board Portal cũ. Bản dịch bù sẽ về dần."
+
+### Copy: trang Project
+- `paused`: "Tạm dừng quét" + "từ 12/09 14:20, quan-tri bấm". Nút "Quét lại".
+- `catching_up`: "Chờ quét lại" + "Lâu quá vài phút thì xem trang Tình trạng." Nút "Tạm dừng quét".
+- Câu đầu danh sách (đang bị khoá): "Mọi board app đang **theo dõi**, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. **Tạm dừng quét thì giữ dữ liệu, chỉ thôi lấy nội dung mới.** …" (phần còn lại giữ nguyên).
+
+### Copy: Inbox và Backlog
+- `paused`, chung: "Board này tạm dừng quét từ 12/09 14:20. Nội dung trong danh sách dừng ở lúc đó. Cần issue nào thì mở ra, bấm “Tải nội dung mới”."
+  - Member thêm: "Cần cả board mới lại thì nhờ admin."
+  - Admin thêm link: "Mở trang Project để quét lại" (`/admin/projects`).
+- `catching_up`: "Board này sắp được quét lại. Tới lúc đó, nội dung vẫn là của 12/09 14:20."
+
+### Copy: trang issue và khung đọc (`notScannedSince` khác `null`)
+- "Nội dung có thể đã cũ" / "Board của issue này tạm dừng quét từ 12/09 14:20. Nội dung và trạng thái đóng, mở là của lúc đó." / nút "Tải nội dung mới". "Dịch ngay (N)" vẫn ở thanh trên.
+- Đang tải: "Đang tải…" (nút khoá).
+- Xong: "Đã tải nội dung mới nhất từ GitHub lúc 17:20" / "Board của issue này vẫn tạm dừng quét, nên thay đổi sau lúc này không tự về."
+- Lỗi: "Không tải được từ GitHub, nội dung bên dưới vẫn là bản cũ. Hãy thử lại sau ít phút."
+- Nội dung bị giữ hiện "Chưa dịch".
+- Câu "Đã tải…" chỉ sống tới khi rời trang, vì API không lưu mốc này. Mở lại thì thấy câu "có thể đã cũ".
+
+### Copy: Hàng đợi
+- Nhãn `catch_up`: "Dịch bù".
+- `held > 0`, dưới danh sách Đang chờ, không link, vẫn hiện khi hàng đợi trống: "Ngoài ra có 12 bản dịch đang giữ vì board tạm dừng quét. App dịch khi board được quét lại, hoặc khi có người bấm Dịch ngay."
+
+### testid (mới, trừ chỗ ghi "có sẵn")
+- **Trang Dữ liệu:** `data-paused` (table), `data-paused-board`[`data-seq`, `data-state`], `data-paused-resume`, `data-paused-pause`, `data-paused-remove`, `data-scan-result`.
+- **Hộp:** `board-pause-confirm/-submit/-cancel/-error`, `board-resume-confirm/-submit/-cancel/-error`.
+- **Project:** `admin-project-scan`[`data-state`] (không render khi `on`), `admin-project-pause`, `admin-project-resume`, `admin-projects-scan-result`; có sẵn: `admin-project-row`, `admin-project-remove`, `admin-project-config-note`.
+- **Đọc:** `inbox-board-paused`, `backlog-board-paused` (cả hai có `data-state`; link admin thêm `-link`), `issue-not-scanned`, `issue-load-new`, `issue-load-new-done`, `issue-load-new-error`.
+- **Hàng đợi:** `queue-held`. Chữ "Dịch bù" nằm trong dòng mô tả của hàng như các lý do khác; `queue-reason` trên canvas chỉ cần nếu hàng chưa có testid cho lý do.
+
+### Bàn phím, focus
+- Mở hộp: focus ở Huỷ. Esc hoặc Huỷ: về nút đã mở. Đang gửi: khoá cả hai nút.
+- **Trang Dữ liệu, tạm dừng xong:** hàng rời chỗ. Tải lại trang một lần, focus về h2 "Board đang tạm dừng quét", câu kết quả `role="status"` dưới h2.
+- **Trang Dữ liệu, quét lại xong:** hàng còn đó, focus về nút của chính hàng (giờ là "Tạm dừng quét"). Khi còn board `catching_up` thì hỏi `GET /api/projects/manage` định kỳ. Board về `on` thì tải lại `/api/admin/data` một lần và hiện câu "App đã quét lại…". Lúc này không dời focus, trừ khi focus đang ở hàng vừa biến mất: khi đó về h2. Nếu khối hết board thì câu kết quả chuyển lên dưới h2 "Board không ai mở".
+- **Project:** hàng không đổi chỗ, focus về nút trạng thái mới trong hàng. Câu kết quả ở đầu danh sách.
+- **Tải nội dung mới:** focus ở lại nút, kết quả `role="status"`, lỗi `role="alert"`.
+
+### Lệch, làm rõ, đề xuất
+1. **Spec nói trang issue có "nút có sẵn để tải nội dung mới", nhưng không có.** "Tải nội dung" ở Backlog chỉ dành cho issue chưa từng tải; cách duy nhất hiện nay là dán link vào ô tìm ở Inbox. Khuyến nghị: thêm nút "Tải nội dung mới" gọi `POST /api/issues/:id/load` có sẵn (member gọi được, API không đổi). Theo code, route này thả luôn bản dịch đang giữ của issue đó.
+   - Implementer cần kiểm: nội dung mới tải kiểu này có báo cho người khác không. Code phát sự kiện như bình thường khi issue đang mở và được theo dõi.
+   - Nếu user không muốn thêm nút: bỏ nút, đổi câu thành "Cần bản mới thì dán link issue vào ô tìm ở Inbox", và sửa câu ở Inbox, Backlog theo.
+2. **Câu "Mọi board app đang quét…" ở Project bị khoá (e2e 120a, dòng 64) và sẽ sai khi có board tạm dừng.** Khuyến nghị: đổi như trên, user duyệt re-lock.
+3. **Quét lại có hộp xác nhận** (spec cho chọn hộp hoặc câu). Chọn hộp vì có thể tốn nhiều lượt dịch.
+4. **Gỡ board ngay ở khối đang tạm dừng.** API đã có `removable`; tiện cho admin tạm dừng vài tuần rồi quyết gỡ. Khuyến nghị: làm.
+5. **Ngoài AC, trang Tình trạng:** board tạm dừng ghi "Tạm dừng quét từ 12/09 14:20" thay cho kết quả quét cũ. API đã có `scan`. Khuyến nghị: làm, rất nhỏ; không có thì admin tưởng board bị kẹt. testid: `data-scan` trên `status-poll-project`.
+6. **Ngoài AC, trang Thêm project:** thêm lại board đang tạm dừng thì hiện "Board này đã có trong app và đang tạm dừng quét" / "Không cần thêm lại. Quét lại ở trang Project." Khuyến nghị: làm cho admin, vì tra trạng thái qua danh sách quản lý. Để sau cũng được.
+7. API đủ dùng, token không thiếu.
+
+### Quyết ở GATE 2
+Nhận các đề xuất 1–5. Không làm đề xuất 6 (trang Thêm project). "Tải nội dung mới" gọi `POST /api/issues/:id/load` có sẵn, cư xử như dán URL vào ô tìm: nội dung mới của issue đang mở vẫn được dịch và báo như thường.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: như board đang quét. Dịch bù không có trần: board dừng ba tháng có thể ra vài trăm job, xếp sau mọi việc khác.
@@ -243,3 +340,4 @@ Không.
 | 6 Review | 2027-01-01 | Độc lập: lần hai, người khác, chỉ soát bản sửa `926316cb`, dựng ca trên SQLite thật và phá thử 21 chỗ. 1 must-fix do chính bản sửa gây ra (xếp board quét bù xuống cuối làm board chưa lấy mốc chạy trước, issue mới mất phần dịch bù), 3 should-fix (thả sớm job của issue chỉ còn ở board tạm dừng khác; tự mở issue của board cấu hình đã bỏ khỏi file không thả job; issue mới mất dịch bù khi một board thêm lúc tạm dừng đã lấy mốc), 5 nit; đã sửa hết, có test, phá thử 10 chỗ đều đỏ |
 | 6 Review | 2027-01-01 | Độc lập: lần ba, người khác nữa, chỉ soát `88b94c4d`, chạy 21 ca trên bản sửa và bản trước để so. APPROVE, không must-fix; 1 should-fix và 2 nit là giới hạn còn lại của dịch bù khi có board thêm vào lúc tạm dừng, ghi vào ADR-0088 "Hệ quả" theo đề xuất, không thêm luật |
 | User duyệt | 2027-01-01 | User giữ cả 10 điểm tự quyết ("Giữ cả mười"). Danh sách ở file chiến dịch |
+| 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |
