@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildDeps, type Deps } from "../composition-root.ts";
+import type { CleanupPreview, ContentCleanupView } from "../tools/translator/queries/content-cleanup.ts";
+import { DEFAULT_SESSION_TOKEN } from "../test-harness/identity.ts";
+import { createApp } from "./app.ts";
+
+// 230: trọn luồng dọn nội dung qua HTTP trên app fake.
+
+const JSON_HEADERS = { "content-type": "application/json" };
+let deps: Deps;
+let app: ReturnType<typeof createApp>;
+
+const send = (method: string, path: string, cookie: string | null, body?: unknown) =>
+  app.request(path, { method, headers: { ...(body === undefined ? {} : JSON_HEADERS), ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const admin = () => `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+const harness = async (path: string, body: unknown = {}, method = "POST") => {
+  const res = await app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, body: JSON.stringify(body) });
+  expect([path, res.ok]).toEqual([path, true]);
+  return (await res.json()) as any;
+};
+const read = async <T = any>(path: string, cookie = admin()): Promise<T> => (await (await send("GET", path, cookie)).json()) as T;
+const put = async (body: unknown, cookie: string | null = admin()) => {
+  const res = await send("PUT", "/api/issue-cleanup", cookie, body);
+  return [res.status, await res.json()] as const;
+};
+const at = (iso: string) => deps.harness!.clock.set(iso);
+const preview = (days = 30) => read<CleanupPreview>(`/api/issue-cleanup/preview?days=${days}`);
+const comment = (nodeId: string, at: string) => ({ nodeId, author: "suzuki", body: "コメント", createdAt: at, updatedAt: at });
+const issue = (nodeId: string, number: number, updatedAt: string, over: object = {}) => ({ nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `件名${nodeId}`, body: "本文", updatedAt, assignees: [], comments: [comment(`${nodeId}c`, "2026-10-01T04:00:00Z")], ...over });
+async function member(username: string): Promise<string> {
+  await harness("/identity/accounts", { username, password: "mat-khau-dong-nghiep", role: "member" });
+  await harness("/identity/access", { username, tools: [{ tool: "translator", projects: ["org:fake/1"] }] }, "PUT");
+  return `${deps.identity.cookieName}=${(await harness("/identity/sessions", { username })).token}`;
+}
+
+beforeEach(async () => {
+  deps = buildDeps("fake");
+  app = createApp(deps);
+  at("2026-10-01T03:00:00Z");
+  await harness("/poll");
+  at("2026-10-01T05:00:00Z");
+  await harness("/github/issues", [issue("A", 1, "2026-10-01T04:00:00Z"), issue("B", 2, "2026-10-01T04:00:00Z"), issue("C", 3, "2026-10-01T04:00:00Z")]);
+  await harness("/poll");
+  await harness("/translate");
+  at("2026-10-02T03:00:00Z");
+  await harness("/github/issues", [issue("A", 1, "2026-10-02T02:00:00Z", { state: "CLOSED" }), issue("B", 2, "2026-10-02T02:00:00Z", { state: "CLOSED" }), issue("C", 3, "2026-10-01T04:00:00Z")]);
+  await harness("/poll");
+  at("2026-12-01T03:00:00Z");
+  await harness("/poll");
+});
+
+describe("API dọn nội dung issue đã đóng (230)", () => {
+  it("AC-11 chỉ admin; số ngày ngoài khoảng, thân sai thì 400", async () => {
+    const an = await member("an");
+    for (const path of ["/api/issue-cleanup", "/api/issue-cleanup/preview"]) expect([(await send("GET", path, an)).status, (await send("GET", path, null)).status]).toEqual([403, 401]);
+    expect([(await put({ enabled: false }, an))[0], (await put({ enabled: false }, null))[0]]).toEqual([403, 401]);
+    for (const days of ["13", "366", "abc", "30.5", "-30", ""]) expect([days, (await send("GET", `/api/issue-cleanup/preview?days=${days}`, admin())).status]).toEqual([days, 400]);
+    for (const body of [{}, { enabled: true }, { enabled: true, afterDays: 13 }, { enabled: true, afterDays: 366 }, { enabled: true, afterDays: "30" }, { enabled: false, afterDays: 30 }, { enabled: true, afterDays: 30, force: true }])
+      expect(await put(body)).toEqual([400, { error: "invalid_input" }]);
+    expect((await read<ContentCleanupView>("/api/issue-cleanup")).rule).toBeNull();
+  });
+
+  it("AC-2 mặc định tắt; xem trước đủ danh sách, không xoá gì", async () => {
+    expect(await read("/api/issue-cleanup")).toEqual({ rule: null, days: { min: 14, max: 365, suggested: 30 }, running: false, cleanedIssues: 0, lastRun: null });
+    await send("PUT", "/api/issues/B/inbox-pin", admin(), { pinned: true });
+    const view = await preview();
+    const row = { id: "A", repo: "acme/web", number: 1, url: "https://ghes.example/acme/web/issues/1", title: "件名A", titleTranslation: expect.any(String), closedSince: "2026-10-02T03:00:00.000Z", bytes: expect.any(Number), askGitHub: false };
+    expect(view).toEqual({ afterDays: 30, previewId: expect.any(String), issues: [row], bytes: view.issues[0]!.bytes, kept: { pinned: 1, interested: 0, involved: 0, updated: 0, used: 0, translating: 0 } });
+    expect(view.bytes).toBeGreaterThan(Buffer.byteLength("本文コメント"));
+    expect((await harness("/issue-cleanup")).run).toBeNull();
+    expect((await read("/api/issues/A")).contents).toHaveLength(3);
+  });
+
+  it("AC-3, AC-4, AC-8, AC-9 bật, dọn, tải lại, mở lại", async () => {
+    const an = await member("an");
+    const contentBefore = (await read("/api/admin/data")).kinds;
+    expect(await put({ enabled: true, afterDays: 30 })).toEqual([409, { error: "preview_required" }]);
+    const { previewId, bytes } = await preview();
+    expect(await put({ enabled: true, afterDays: 31, previewId })).toEqual([409, { error: "preview_outdated" }]);
+    const [status, view] = await put({ enabled: true, afterDays: 30, previewId });
+    expect([status, view]).toMatchObject([200, { rule: { afterDays: 30, enabledAt: "2026-12-01T03:00:00.000Z", enabledBy: "fake-user" }, cleanedIssues: 0 }]);
+    const { run } = await harness("/issue-cleanup");
+    expect(run).toMatchObject({ cleaned: 2, bytes, unconfirmed: 0, githubFailed: null });
+    expect(await read("/api/issue-cleanup")).toMatchObject({ cleanedIssues: 2, lastRun: run });
+    const sizeOf = (kinds: any[], kind: string) => kinds.find((k) => k.kind === kind).bytes;
+    expect(sizeOf((await read("/api/admin/data")).kinds, "issue_content")).toBeLessThanOrEqual(sizeOf(contentBefore, "issue_content"));
+
+    const cleaned = await read("/api/issues/A", an);
+    expect(cleaned).toMatchObject({ issue: { closed: true, contentsLoaded: true, contentsCleanedAt: "2026-12-01T03:00:00.000Z", url: "https://ghes.example/acme/web/issues/1" }, contents: [{ kind: "title", translation: { stale: false } }], translateNow: { count: 0 } });
+    const row = (await read("/api/issues?state=closed&q=%231", an)).issues[0];
+    expect(row).toMatchObject({ id: "A", titleSource: "件名A", titleTranslation: { stale: false } });
+    expect((await read("/api/issues/C", an)).issue.contentsCleanedAt).toBeNull();
+
+    // Member tải lại: đủ nội dung, bản dịch thì phải bấm Dịch ngay; các đoạn còn trong bộ đệm không gọi AI.
+    expect((await send("POST", "/api/issues/A/load", an, {})).status).toBe(200);
+    const loaded = await read("/api/issues/A");
+    expect([loaded.issue.contentsCleanedAt, loaded.contents.map((c: any) => [c.kind, c.translation !== null]), loaded.translateNow.count]).toEqual([null, [["title", true], ["body", false], ["comment", false]], 2]);
+    const calls = (await read("/__test__/translator/engine-calls")).calls.length;
+    await send("POST", "/api/issues/A/translate-now", admin(), {});
+    await harness("/translate");
+    expect([(await read("/api/issues/A")).contents.every((c: any) => c.translation), (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([true, calls]);
+
+    // B mở lại: app tự lấy lại và dịch bù, không ai bị báo.
+    const unread = (await read("/api/unread", an)).count;
+    await harness("/github/issues", [issue("A", 1, "2026-10-02T02:00:00Z", { state: "CLOSED" }), issue("B", 2, "2026-12-01T03:00:00Z"), issue("C", 3, "2026-10-01T04:00:00Z")]);
+    await harness("/poll");
+    await harness("/translate");
+    const b = await read("/api/issues/B", an);
+    expect([b.issue.closed, b.issue.contentsCleanedAt, b.contents.length, b.contents.every((c: any) => c.translation)]).toEqual([false, null, 3, true]);
+    expect((await read("/api/unread", an)).count).toBe(unread);
+
+    expect(await put({ enabled: false })).toMatchObject([200, { rule: null, lastRun: run }]);
+  });
+});

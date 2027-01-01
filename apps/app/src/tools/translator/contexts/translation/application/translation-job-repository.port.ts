@@ -88,9 +88,13 @@ export interface TranslationJobRepository {
   cancelForIssue(issueId: string, now: string): CancelledJobs;
   /**
    * 120a (ADR-0056 QĐ 2): xoá mọi `content_translation` của các issue đã cho (issue bị xoá khi gỡ board); chia lô 500 id.
-   * Không đụng job. Trả số hàng đã xoá.
+   * Không đụng job. Trả số hàng đã xoá. (230) `keepContentIds`: bản dịch của các content này thì giữ.
    */
-  deleteTranslationsForIssues(issueIds: readonly string[]): number;
+  deleteTranslationsForIssues(issueIds: readonly string[], keepContentIds?: readonly string[]): number;
+  /** Chỉ đọc theo lô (230): issue có job chờ (kể cả đang giữ), đang chạy, hoặc hỏng mà `updatedAt > since`. */
+  busyIssues(issueIds: readonly string[], since: string): Set<string>;
+  /** Chỉ đọc theo lô (230): cỡ chữ (byte) bản dịch theo issue, trừ các content đã cho. Issue không có thì vắng. */
+  translationBytesOf(issueIds: readonly string[], exceptContentIds: readonly string[]): Map<string, number>;
   /**
    * Dịch lại job lỗi (006b): `failed` → `queued`, `attempts = 0`, chạy ngay, `lastError = null`; mục và `createdAt` giữ nguyên.
    * (116) Người yêu cầu = người bấm (admin, luật `app`).

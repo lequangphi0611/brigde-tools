@@ -11,7 +11,7 @@ export function detailedIssue(projectId: string, s: GitHubIssueSnapshot, ghUpdat
 }
 
 export interface RefreshedIssue {
-  /** `ContentChanged` cần phát nếu bên gọi muốn báo (comment mới, nội dung đã biết bị sửa); rỗng nếu không có gì. */
+  /** `ContentChanged` cần phát nếu bên gọi muốn báo (comment mới, nội dung đã biết bị sửa; 230: nội dung cũ vừa lấy lại, `catch_up`); rỗng nếu không có gì. */
   readonly events: DomainEvent[];
   readonly newComments: number;
   readonly edited: number;
@@ -20,6 +20,7 @@ export interface RefreshedIssue {
 /**
  * Một lần `refresh` của một issue đã biết (005b, ADR-0018): ghi issue với `contentsLoaded = true`, mốc
  * `max(previous, observed, snapshot)`, ghi nội dung đổi, phân loại theo mốc `M = previous.ghUpdatedAt` trước khi ghi.
+ * (230) Issue đã dọn nội dung: body và comment cũ được lưu lại và dịch bù, không tính là mới; comment tới sau mốc vẫn là mới.
  * `silent` (006b): như trên nhưng không phát event. Dùng chung cho `PollCycle` (`refresh`, `refresh_silent`) và `LoadIssueOnDemand`. Chạy trong transaction của bên gọi; không phát event.
  */
 export function refreshIssue(input: {
@@ -38,6 +39,7 @@ export function refreshIssue(input: {
   const diff = diffContents({ snapshot, storedHashes, contentsLoaded: previous.contentsLoaded, previousUpdatedAt: previous.ghUpdatedAt });
   repository.saveIssue(detailedIssue(previous.projectId, snapshot, laterTimestamp(previous.ghUpdatedAt, laterTimestamp(observedUpdatedAt, snapshot.updatedAt)), closed));
   repository.upsertContents(snapshot.nodeId, diff.upserts);
+  if (previous.contentsCleanedAt !== undefined) repository.restoreContents(snapshot.nodeId);
   const events: DomainEvent[] = [];
   if (silent) return { events, newComments: diff.newComments.length, edited: diff.edited.length };
   if (diff.newComments.length > 0) {
@@ -45,6 +47,11 @@ export function refreshIssue(input: {
   }
   if (diff.edited.length > 0) {
     events.push({ type: "ContentChanged", projectId: previous.projectId, issueId: snapshot.nodeId, contentIds: diff.edited, reason: "edited", occurredAt });
+  }
+  if (previous.contentsCleanedAt !== undefined) {
+    const changed = new Set([...diff.newComments, ...diff.edited]);
+    const restored = diff.upserts.map((c) => c.id).filter((id) => !changed.has(id));
+    if (restored.length > 0) events.push({ type: "ContentChanged", projectId: previous.projectId, issueId: snapshot.nodeId, contentIds: restored, reason: "catch_up", occurredAt });
   }
   return { events, newComments: diff.newComments.length, edited: diff.edited.length };
 }

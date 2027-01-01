@@ -133,6 +133,13 @@ export interface StoredIssue {
    * GitHub). Vắng mặt = đang mở, hoặc đang đóng mà chưa ghi. `saveIssue` không đặt trường này, chỉ `setIssueClosed` và `startClosedSince`.
    */
   readonly closedSince?: string;
+  /**
+   * 230 "Đã dọn nội dung": app đã xoá body và comment (title, link, dấu của từng người còn nguyên) lúc này. Vắng mặt = còn đủ, hoặc đã tải lại.
+   * `contentsLoaded` vẫn là `true`: issue này từng được tải, không phải issue chỉ có mốc. `saveIssue` không đụng; chỉ `cleanContents` và `restoreContents`.
+   */
+  readonly contentsCleanedAt?: string;
+  /** 230: lần cuối có người tự tải nội dung (không phải poll). `saveIssue` không đụng; chỉ `setContentsFetched`. */
+  readonly contentsFetchedAt?: string;
 }
 
 /** Hiệu lực `issue.listening ?? true`. */

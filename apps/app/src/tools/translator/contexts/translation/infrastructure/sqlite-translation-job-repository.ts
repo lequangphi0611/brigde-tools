@@ -195,14 +195,34 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { queued: waiting.length, running: running.length, runningJobIds: running.map((r) => r.id) };
   }
 
-  deleteTranslationsForIssues(issueIds: readonly string[]): number {
+  deleteTranslationsForIssues(issueIds: readonly string[], keepContentIds: readonly string[] = []): number {
     let deleted = 0;
+    const keep = JSON.stringify(keepContentIds);
     for (let i = 0; i < issueIds.length; i += 500) {
       const chunk = issueIds.slice(i, i + 500);
-      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`).run(...chunk);
+      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")}) AND content_id NOT IN (SELECT value FROM json_each(?))`).run(...chunk, keep);
       deleted += Number(r.changes);
     }
     return deleted;
+  }
+
+  busyIssues(issueIds: readonly string[], since: string): Set<string> {
+    const wanted = new Set(issueIds);
+    const rows = this.db.raw.prepare("SELECT DISTINCT issue_id FROM job WHERE status <> 'failed' OR updated_at > ?").all(since) as Array<{ issue_id: string }>;
+    return new Set(rows.map((r) => r.issue_id).filter((id) => wanted.has(id)));
+  }
+
+  translationBytesOf(issueIds: readonly string[], exceptContentIds: readonly string[]): Map<string, number> {
+    const out = new Map<string, number>();
+    const except = JSON.stringify(exceptContentIds);
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, SUM(octet_length(text)) AS bytes FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")}) AND content_id NOT IN (SELECT value FROM json_each(?)) GROUP BY issue_id`)
+        .all(...chunk, except) as Array<{ issue_id: string; bytes: number }>;
+      for (const r of rows) out.set(r.issue_id, r.bytes);
+    }
+    return out;
   }
 
   retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult {

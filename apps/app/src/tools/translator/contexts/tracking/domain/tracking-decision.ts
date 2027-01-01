@@ -25,7 +25,7 @@ export function needsDetails(kind: TrackingDecisionKind): boolean {
  */
 export function trackingDecision(input: {
   stamp: Pick<IssueStamp, "updatedAt" | "state" | "status">;
-  stored: (Pick<StoredIssue, "ghUpdatedAt" | "listening"> & Partial<Pick<StoredIssue, "closed" | "contentsLoaded">>) | undefined;
+  stored: (Pick<StoredIssue, "ghUpdatedAt" | "listening"> & Partial<Pick<StoredIssue, "closed" | "contentsLoaded" | "contentsCleanedAt">>) | undefined;
   closeRule: CloseRule;
   baselined: boolean;
   /** 013a: trạng thái đóng của issue trên các board khác đang tính (project đang theo dõi, `onBoard`). Mặc định không có. */
@@ -54,7 +54,8 @@ export function trackingDecision(input: {
   if (!onThisBoard && stored.closed === true && stored.contentsLoaded === false && originBaselinedAt != null && isAfter(stored.ghUpdatedAt, originBaselinedAt)) return { kind: "discover", closed, closedHere };
   // 018: issue tới board này trong lúc tạm dừng, mà một board thêm vào trong lúc đó đã lấy mốc nó như issue cũ: không tạm dừng thì nó đã được phát hiện ở đây.
   if (!onThisBoard && pausedAt != null && stored.contentsLoaded === false && originBaselinedAt != null && isAfter(originBaselinedAt, pausedAt)) return { kind: "discover", closed, closedHere };
-  if (!isAfter(stamp.updatedAt, stored.ghUpdatedAt)) {
+  // 230: nội dung đã dọn mà issue mở lại thì lấy lại, kể cả khi mốc không đổi (kéo ra khỏi cột Done, sửa quy tắc đóng).
+  if (stored.contentsCleanedAt === undefined && !isAfter(stamp.updatedAt, stored.ghUpdatedAt)) {
     // 105 (D-2): issue chỉ có mốc, mở hiệu lực, vừa được assign mà mốc không đổi → lấy chi tiết và lưu im lặng (chuông có title,
     // đọc được). Issue đã tải nội dung không lấy chi tiết chỉ vì đổi assignee.
     if (assigneesAdded && stored.contentsLoaded === false) return { kind: "refresh_silent", closed, closedHere };

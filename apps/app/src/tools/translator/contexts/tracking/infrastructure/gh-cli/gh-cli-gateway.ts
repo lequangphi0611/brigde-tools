@@ -7,6 +7,8 @@ import {
   type GitHubIssueSnapshot,
   type IssueDetails,
   type IssueRef,
+  type IssueState,
+  type IssueStates,
   type ProjectDescription,
   type ProjectIssueStamp,
   type ProjectRef,
@@ -136,6 +138,14 @@ const DETAILS_QUERY = `query IssueDetails($ids: [ID!]!) {
   }
 }`;
 
+/** 230: chỉ trạng thái, không nội dung. */
+const STATES_QUERY = `query IssueStates($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    __typename
+    ... on Issue { id state updatedAt }
+  }
+}`;
+
 const ISSUE_BY_NUMBER_QUERY = `query IssueByNumber($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
@@ -240,6 +250,7 @@ const issueNode = z.object({
   assignees: z.object({ nodes: z.array(z.object({ login: z.string() })) }),
   comments: z.object({ pageInfo, nodes: z.array(commentNode) }),
 });
+const issueStateNode = z.object({ id: z.string().min(1), state: z.enum(["OPEN", "CLOSED"]), updatedAt: iso });
 const detailsData = z.object({ nodes: z.array(z.record(z.string(), z.unknown()).nullable()) });
 const byNumberData = z.object({ repository: z.object({ issue: z.record(z.string(), z.unknown()).nullable() }).nullable() });
 const viewerData = z.object({ viewer: z.object({ login: z.string().min(1) }).loose() });
@@ -585,12 +596,8 @@ export class GhCliGateway implements GitHubGateway {
     const missing: string[] = [];
     for (let i = 0; i < ids.length; i += this.detailBatch) {
       const batch = ids.slice(i, i + this.detailBatch);
-      const { data, failureHint } = await runGhCli(this.config, { operationName: "IssueDetails", query: DETAILS_QUERY, variables: { ids: batch } });
+      const nodes = await this.nodesOf("IssueDetails", DETAILS_QUERY, batch);
       stats.detailCalls++;
-      // Lỗi một phần do token (thiếu scope / hết đăng nhập) làm mọi node null: báo lỗi thay vì coi cả lô là `missing`.
-      if (failureHint === "scope_missing" || failureHint === "not_authenticated") throw new GitHubFailure(failureHint);
-      const { nodes } = parse(detailsData, data);
-      if (nodes.length !== batch.length) throw new GitHubFailure("bad_output", "shape");
       for (const [index, raw] of nodes.entries()) {
         const id = batch[index]!;
         if (raw === null || raw["id"] === undefined) {
@@ -602,6 +609,35 @@ export class GhCliGateway implements GitHubGateway {
       }
     }
     return { details: { issues: ids.filter((id) => found.has(id)).map((id) => found.get(id)!), missing }, stats };
+  }
+
+  /** 230. Mỗi lần gọi tối đa `PAGE_SIZE` id (trần của `nodes(ids:)`). */
+  async fetchIssueStates(nodeIds: readonly string[]): Promise<IssueStates> {
+    const ids = [...new Set(nodeIds)];
+    const issues: IssueState[] = [];
+    const missing: string[] = [];
+    for (let i = 0; i < ids.length; i += PAGE_SIZE) {
+      const batch = ids.slice(i, i + PAGE_SIZE);
+      for (const [index, raw] of (await this.nodesOf("IssueStates", STATES_QUERY, batch)).entries()) {
+        if (raw === null || raw["id"] === undefined) {
+          missing.push(batch[index]!);
+          continue;
+        }
+        const { id, state, updatedAt } = parse(issueStateNode, raw);
+        issues.push({ nodeId: id, state, updatedAt });
+      }
+    }
+    return { issues, missing };
+  }
+
+  /** Một lần gọi `nodes(ids:)`, theo đúng thứ tự `ids`. */
+  private async nodesOf(operationName: string, query: string, ids: readonly string[]): Promise<Array<Record<string, unknown> | null>> {
+    const { data, failureHint } = await runGhCli(this.config, { operationName, query, variables: { ids } });
+    // Lỗi một phần do token (thiếu scope / hết đăng nhập) làm mọi node null: báo lỗi thay vì coi cả lô là `missing`.
+    if (failureHint === "scope_missing" || failureHint === "not_authenticated") throw new GitHubFailure(failureHint);
+    const { nodes } = parse(detailsData, data);
+    if (nodes.length !== ids.length) throw new GitHubFailure("bad_output", "shape");
+    return nodes;
   }
 
   /** 011, ADR-0018. `null` khi repo hoặc issue không đọc được (không tồn tại, không quyền, số là PR). */

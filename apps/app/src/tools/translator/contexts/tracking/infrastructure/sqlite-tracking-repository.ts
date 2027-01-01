@@ -73,6 +73,8 @@ interface IssueRow {
   assignees: string | null;
   listening?: number | null;
   closed_since: string | null;
+  contents_cleaned_at: string | null;
+  contents_fetched_at: string | null;
 }
 
 interface IssueCardRow {
@@ -158,6 +160,8 @@ const toIssue = (r: IssueRow): StoredIssue => ({
   assignees: r.assignees === null ? null : (JSON.parse(r.assignees) as string[]),
   ...(r.listening === 0 || r.listening === 1 ? { listening: r.listening === 1 } : {}),
   ...(r.closed_since !== null ? { closedSince: r.closed_since } : {}),
+  ...(r.contents_cleaned_at !== null ? { contentsCleanedAt: r.contents_cleaned_at } : {}),
+  ...(r.contents_fetched_at !== null ? { contentsFetchedAt: r.contents_fetched_at } : {}),
 });
 
 const toContent = (r: ContentRow): Content & { issueId: string } => ({
@@ -599,6 +603,58 @@ export class SqliteTrackingRepository implements TrackingRepository {
   listContents(issueId: string): Array<Content & { issueId: string }> {
     const rows = this.db.raw.prepare("SELECT * FROM content WHERE issue_id = ? ORDER BY rowid").all(issueId) as unknown as ContentRow[];
     return rows.map(toContent);
+  }
+
+  listClosedWithContents(): StoredIssue[] {
+    return (this.db.raw.prepare("SELECT * FROM issue WHERE closed = 1 AND closed_since IS NOT NULL AND contents_loaded = 1 AND contents_cleaned_at IS NULL").all() as unknown as IssueRow[]).map(toIssue);
+  }
+
+  cleanContents(issueIds: readonly string[], at: string): void {
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      this.db.raw.prepare(`DELETE FROM content WHERE kind <> 'title' AND issue_id IN (${marks})`).run(...chunk);
+      this.db.raw.prepare(`UPDATE issue SET contents_cleaned_at = ? WHERE id IN (${marks})`).run(at, ...chunk);
+    }
+  }
+
+  restoreContents(issueId: string): void {
+    this.db.raw.prepare("UPDATE issue SET contents_cleaned_at = NULL WHERE id = ?").run(issueId);
+  }
+
+  setContentsFetched(issueId: string, at: string): void {
+    this.db.raw.prepare("UPDATE issue SET contents_fetched_at = ? WHERE id = ?").run(at, issueId);
+  }
+
+  countCleaned(): number {
+    return (this.db.raw.prepare("SELECT count(*) AS n FROM issue WHERE contents_cleaned_at IS NOT NULL").get() as { n: number }).n;
+  }
+
+  cleanableBytesOf(issueIds: readonly string[]): Map<string, number> {
+    const rows = this.rowsOf<{ issue_id: string; bytes: number }>(issueIds, (marks) => `SELECT issue_id, SUM(octet_length(text)) AS bytes FROM content WHERE kind <> 'title' AND issue_id IN (${marks}) GROUP BY issue_id`);
+    return new Map(rows.map((r) => [r.issue_id, r.bytes]));
+  }
+
+  pinnedIssues(issueIds: readonly string[]): Set<string> {
+    return new Set(this.rowsOf<{ issue_id: string }>(issueIds, (marks) => `SELECT DISTINCT issue_id FROM issue_inbox_pin WHERE issue_id IN (${marks})`).map((r) => r.issue_id));
+  }
+
+  listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>> {
+    const out = new Map<string, Map<ViewerId, ManualInterest>>();
+    for (const r of this.rowsOf<{ issue_id: string; viewer_id: string; state: ManualInterest["state"]; at: string }>(issueIds, (marks) => `SELECT issue_id, viewer_id, state, at FROM issue_interest WHERE issue_id IN (${marks})`)) {
+      const byViewer = out.get(r.issue_id) ?? new Map<ViewerId, ManualInterest>();
+      out.set(r.issue_id, byViewer.set(r.viewer_id, { state: r.state, at: r.at }));
+    }
+    return out;
+  }
+
+  listLastTranslatedAt(issueIds: readonly string[]): Map<string, string> {
+    const rows = this.rowsOf<{ id: string; at: string }>(issueIds, (marks) => `SELECT id, last_translated_at AS at FROM issue WHERE last_translated_at IS NOT NULL AND id IN (${marks})`);
+    return new Map(rows.map((r) => [r.id, r.at]));
+  }
+
+  /** Đọc theo lô một câu chỉ nhận danh sách id. */
+  private rowsOf<R>(ids: readonly string[], sql: (marks: string) => string): R[] {
+    return [...chunks(ids)].flatMap((chunk) => this.db.raw.prepare(sql(chunk.map(() => "?").join(", "))).all(...chunk) as unknown as R[]);
   }
 
   contentBytesOf(issueIds: readonly string[]): number {

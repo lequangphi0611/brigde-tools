@@ -233,10 +233,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089) + cấu hình Slack Catchup (173)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089) + cấu hình Slack Catchup (173) + dọn nội dung issue đã đóng (230)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
+      "GET /api/issue-cleanup translator",
+      "GET /api/issue-cleanup/preview translator",
       "GET /api/onboarding translator",
       "GET /api/projects/manage translator",
       "GET /api/queue translator",
@@ -410,6 +412,9 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/projects/:seq/scan", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
+      ["GET", "/api/issue-cleanup", "translator", "read", ""],
+      ["GET", "/api/issue-cleanup/preview", "translator", "read", ""],
+      ["PUT", "/api/issue-cleanup", "translator", "write", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/jira-flavor", "worklog-assistant", "read", ""],

@@ -39,6 +39,8 @@ export interface IssuePageView {
     readonly listening: boolean;
     /** (018) Không board nào đang quét issue này từ lúc nào: nội dung có thể đã cũ. `null`: đang được quét, hoặc không nằm trên board nào. */
     readonly notScannedSince: string | null;
+    /** (230) App đã dọn nội dung và comment lúc này, chỉ còn title; `null`: còn đủ. Tải lại bằng `POST /api/issues/:id/load`. */
+    readonly contentsCleanedAt: string | null;
   };
   readonly contents: readonly IssuePageContent[];
   /**
@@ -107,6 +109,7 @@ export class IssuePageQuery {
         ghUpdatedAt: issue.ghUpdatedAt,
         listening: isListening(issue),
         notScannedSince: this.notScannedSince(issueId),
+        contentsCleanedAt: issue.contentsCleanedAt ?? null,
       };
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };

@@ -133,10 +133,28 @@ export interface TrackingRepository {
   setListening(issueId: string, listening: boolean | null): void;
   /**
    * Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng).
-   * (229) `closed = false` thì xoá "Đóng từ lúc"; `closed = true` thì giữ nguyên mốc: bên gọi làm issue thành đóng phải gọi thêm `setIssueClosed`.
+   * (230) Không đụng `contentsCleanedAt`, `contentsFetchedAt`. (229) `closed = false` thì xoá "Đóng từ lúc"; `closed = true` thì giữ nguyên mốc: bên gọi làm issue thành đóng phải gọi thêm `setIssueClosed`.
    */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
+  /** Chỉ đọc (230): mọi issue đang đóng hiệu lực, có "Đóng từ lúc", đã tải nội dung và chưa dọn. */
+  listClosedWithContents(): StoredIssue[];
+  /** 230: xoá mọi content trừ title của các issue đã cho và ghi `contentsCleanedAt = at`. Không đụng bảng khác. Gọi trong `UnitOfWork.run`. */
+  cleanContents(issueIds: readonly string[], at: string): void;
+  /** 230: nội dung đã đủ trở lại: bỏ `contentsCleanedAt`. */
+  restoreContents(issueId: string): void;
+  /** 230: ghi `contentsFetchedAt`; không đụng cột khác. */
+  setContentsFetched(issueId: string, at: string): void;
+  /** Chỉ đọc (230): số issue đang ở trạng thái đã dọn nội dung. */
+  countCleaned(): number;
+  /** Chỉ đọc theo lô (230): cỡ chữ (byte) mà `cleanContents` sẽ xoá, theo issue. Issue không có gì để xoá thì vắng. */
+  cleanableBytesOf(issueIds: readonly string[]): Map<string, number>;
+  /** Chỉ đọc theo lô (230): issue có ít nhất một người đang Ghim ở Inbox, bất kể ai. */
+  pinnedIssues(issueIds: readonly string[]): Set<string>;
+  /** Chỉ đọc theo lô (230): bản ghi Quan tâm tay của mọi người xem, theo issue. Issue không ai bấm thì vắng. */
+  listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>>;
+  /** Chỉ đọc theo lô (230): `Issue.lastTranslatedAt` của các issue có giá trị. */
+  listLastTranslatedAt(issueIds: readonly string[]): Map<string, string>;
   /** Chỉ đọc theo lô (228): cỡ chữ (byte) của mọi content của các issue đã cho, không nạp chữ. Chia lô 500 id mỗi câu truy vấn. */
   contentBytesOf(issueIds: readonly string[]): number;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */

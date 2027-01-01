@@ -1,7 +1,10 @@
 /**
  * Event của context Tracking (published language, ADR-0011). Chỉ chứa ID, `reason` và thời điểm, không chứa nội dung issue.
  */
-/** `catch_up` (018): nội dung đổi trong lúc board tạm dừng quét, thấy ở vòng quét bù. Có dịch, không toast, không làm issue thành chưa đọc. */
+/**
+ * `catch_up`: nội dung không mới với ai nhưng chưa có bản dịch: đổi trong lúc board tạm dừng quét (018), hay lấy lại khi issue đã dọn nội dung mở lại (230).
+ * Có dịch, không toast, không làm issue thành chưa đọc.
+ */
 export type ContentChangeReason = "new_issue" | "new_comment" | "edited" | "catch_up";
 
 export interface IssueDiscovered {
@@ -91,6 +94,14 @@ export interface PausedIssuesReleased {
   readonly occurredAt: string;
 }
 
+/** 230 (ADR-0089): nội dung của các issue này vừa bị dọn, chỉ còn `keptContentIds` (title). Phát trong transaction của việc dọn; handler ném thì cả lô hoàn lại. */
+export interface IssueContentsCleaned {
+  readonly type: "IssueContentsCleaned";
+  readonly issueIds: readonly string[];
+  readonly keptContentIds: readonly string[];
+  readonly occurredAt: string;
+}
+
 export type TrackingEvent =
   | IssueDiscovered
   | ContentChanged
@@ -99,4 +110,5 @@ export type TrackingEvent =
   | ProjectRemoved
   | ProjectSelfGranted
   | BoardScanPaused
-  | PausedIssuesReleased;
+  | PausedIssuesReleased
+  | IssueContentsCleaned;

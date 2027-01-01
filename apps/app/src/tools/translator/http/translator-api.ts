@@ -42,6 +42,7 @@ import type { TranslationRequester } from "../contexts/translation/domain/transl
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
 import type { RetryFailedResult } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { EnvironmentReport } from "../contexts/operations/domain/environment-report.ts";
+import { registerContentCleanupApi, type ContentCleanupApiDeps } from "./content-cleanup-api.ts";
 import { loadIssueResponse, openIssueResponse } from "./issue-load-response.ts";
 
 /** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
@@ -133,6 +134,8 @@ export interface TranslatorApiDeps {
   setProjectRestricted: (seq: number, restricted: boolean, by: number) => SetProjectRestrictedResult;
   /** (018) Tạm dừng quét hoặc quét lại một board; quét lại thì nhánh thật đánh thức poller. */
   setBoardScan: (seq: number, paused: boolean, by: number) => SetBoardScanResult;
+  /** (230) Dọn nội dung issue đã đóng: xem trước, bật, tắt. */
+  contentCleanup: ContentCleanupApiDeps;
   /**
    * (118, D-1) Danh sách owner cho phép member tự thêm board: `list` đọc (không log), `set` chuẩn hoá rồi thay toàn bộ (`SetMemberProjectOwners`,
    * nhánh thật in `[projects] MEMBER_OWNERS count=<n>`).
@@ -286,7 +289,7 @@ const emptyOrNoBody = async (c: Context): Promise<boolean> => {
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 40 route `/api/*` của translator (018: `PUT /api/projects/:seq/scan` mức `write`; 119: `POST /api/projects/self-grant` mức `scoped`, `PUT /api/projects/:seq/restricted` mức `write`; 120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 43 route `/api/*` của translator (230: ba route `/api/issue-cleanup*`; 018: `PUT /api/projects/:seq/scan` mức `write`; 119: `POST /api/projects/self-grant` mức `scoped`, `PUT /api/projects/:seq/restricted` mức `write`; 120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -707,4 +710,5 @@ export function registerTranslatorApi(
     const { seq, title, owner, ownerType, number } = result.project;
     return c.json({ project: { seq, title, owner, ownerType, number } });
   });
+  registerContentCleanupApi(api, deps.contentCleanup, (c) => requesterOf(c).userId);
 }

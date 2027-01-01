@@ -228,6 +228,15 @@ import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/a
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
 import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatBoardScanLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { SelfGrantProject, type SelfGrantProjectResult } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
+import { CleanIssueContents } from "./tools/translator/contexts/tracking/application/clean-issue-contents.ts";
+import { ContentCleanupLoop } from "./tools/translator/contexts/tracking/application/content-cleanup-loop.ts";
+import { formatCleanupRuleLine } from "./tools/translator/contexts/tracking/application/content-cleanup-line.ts";
+import { FindCleanableIssues } from "./tools/translator/contexts/tracking/application/find-cleanable-issues.ts";
+import type { IssueTranslations } from "./tools/translator/contexts/tracking/application/issue-translations.port.ts";
+import { SetContentCleanup } from "./tools/translator/contexts/tracking/application/set-content-cleanup.ts";
+import { SettingContentCleanupStore } from "./tools/translator/contexts/tracking/infrastructure/setting-content-cleanup-store.ts";
+import { DropTranslationsOnContentsCleaned } from "./tools/translator/contexts/translation/application/drop-translations-on-contents-cleaned.ts";
+import { ContentCleanupQuery } from "./tools/translator/queries/content-cleanup.ts";
 import { SetBoardScan } from "./tools/translator/contexts/tracking/application/set-board-scan.ts";
 import { SetProjectRestricted } from "./tools/translator/contexts/tracking/application/set-project-restricted.ts";
 import { ChangeCloseRule } from "./tools/translator/contexts/tracking/application/change-close-rule.ts";
@@ -531,6 +540,8 @@ export interface Deps extends TranslatorApiDeps {
   scheduler?: { start(): void; stop(): void };
   /** Bản sao định kỳ của `app.db` (156): chỉ nhánh thật, lifecycle gọi start/stop. */
   periodicBackup?: PeriodicBackup;
+  /** Dọn nội dung issue đã đóng mỗi ngày (230): chỉ nhánh thật, lifecycle gọi start/stop. Fake chạy từng lượt qua harness. */
+  contentCleanupLoop?: ContentCleanupLoop;
   /** Tự log worklog tới giờ hẹn (206): chỉ nhánh thật, lifecycle gọi start/stop. Fake chạy từng vòng qua harness. */
   worklogAutoLog?: AutoLogLoop;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -546,6 +557,8 @@ export interface Deps extends TranslatorApiDeps {
     notifier: RecordingNotifier;
     clock: ControllableClock;
     pollCycle: PollRecorder;
+    /** Một lượt dọn nội dung (230): `POST /__test__/issue-cleanup`; app fake không tự dọn. */
+    contentCleanup: CleanIssueContents;
     /** Kiểm Claude CLI giả (009): đặt kết quả qua `POST /__test__/claude-cli/probe`. */
     claudeCliProbe: ScriptedClaudeCliProbe;
     /** Project đang theo dõi + đồng bộ như khi khởi động (013a); `reset()` về `[FAKE_POLL_PROJECT]`. */
@@ -623,6 +636,8 @@ export function wireTranslatorSignals(bus: Pick<InProcessEventBus, "subscribe">,
     bus.subscribe(type, () => signals.signal(SIGNAL_ISSUE_AND_QUEUE));
   }
   bus.subscribe("TranslationReady", () => signals.signal(SIGNAL_TRANSLATION_READY));
+  // 230: tab đang mở issue vừa bị dọn phải thấy là đã dọn; job hỏng của nó cũng vừa bị bỏ.
+  bus.subscribe("IssueContentsCleaned", () => signals.signal([...SIGNAL_ISSUE_AND_QUEUE, TRANSLATOR_TOPICS.status]));
   // 105 (D-8): tập assignee đổi (kể cả chỉ bỏ assign) → `translator.issues` không đích: web tải lại chuông, Inbox của mọi người có translator.
   bus.subscribe("IssueAssigneesChanged", () => signals.signal([TRANSLATOR_TOPICS.issues]));
 }
@@ -926,6 +941,46 @@ function wireBoardScan(w: {
     w.log(formatBoardScanLine(result, by));
     if (result.kind === "ok" && result.changed && !paused) w.onResumed();
     return result;
+  };
+}
+
+/**
+ * (230, ADR-0089) Dọn nội dung issue đã đóng: lắp chung hai nhánh, gồm việc Translation xoá bản dịch theo. `onEnabled` chạy sau commit, khi admin vừa bật
+ * hay vừa chỉnh số ngày.
+ */
+function wireContentCleanup(w: {
+  storage: Database;
+  tracking: TrackingRepository;
+  jobs: TranslationJobRepository;
+  github: GitHubGateway;
+  settings: SettingStore;
+  accountNames: AccountNames;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  onEnabled: () => void;
+  log: (line: string) => void;
+}): { api: TranslatorApiDeps["contentCleanup"]; cleanup: CleanIssueContents; store: SettingContentCleanupStore } {
+  w.bus.subscribe("IssueContentsCleaned", new DropTranslationsOnContentsCleaned(w.jobs).handle);
+  const store = new SettingContentCleanupStore(w.settings);
+  const translations: IssueTranslations = { busyIssues: (ids, since) => w.jobs.busyIssues(ids, since), bytesOf: (ids, except) => w.jobs.translationBytesOf(ids, except) };
+  const finder = new FindCleanableIssues({ repository: w.tracking, translations, owners: githubLoginOwnersOf(w.storage) });
+  const cleanup = new CleanIssueContents({ finder, store, repository: w.tracking, translations, github: w.github, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  const rule = new SetContentCleanup({ finder, store, unitOfWork: w.unitOfWork, clock: w.clock });
+  const query = new ContentCleanupQuery({ ...w, translations, finder, store, isRunning: () => cleanup.isRunning() });
+  return {
+    store,
+    cleanup,
+    api: {
+      query,
+      set: (input, by) => {
+        const result = input === null ? rule.disable() : rule.enable(input.afterDays, input.previewId, by); // đã commit
+        const line = formatCleanupRuleLine(result, by);
+        if (line !== null) w.log(line);
+        if (result.kind === "ok" && result.changed && result.rule !== null) w.onEnabled();
+        return result;
+      },
+    },
   };
 }
 
@@ -1574,6 +1629,8 @@ export interface RealWiring {
   schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Hẹn giờ tiêm vào cho bộ tự log worklog (206, test). */
   autoLogSchedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Hẹn giờ của việc dọn nội dung (230); mặc định `setTimeout`. */
+  cleanupSchedule?: (fn: () => void, delayMs: number) => () => void;
   /** Đường dẫn tuyệt đối `<dataDir>/config.json` cho `/api/onboarding` (022). */
   configFile?: string;
   /** Thông tin bản dựng (020a); bỏ trống thì đọc `build-info.json` ở gốc mã nguồn. */
@@ -2064,6 +2121,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
     const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log: () => {}, wake: () => {} });
+    const contentCleanup = wireContentCleanup({ storage, tracking: trackingRepository, jobs, github, settings, accountNames: translatorAccountNamesOf(wiredIdentity.accounts), unitOfWork, bus, clock, onEnabled: () => {}, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
@@ -2130,6 +2188,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       selfGrantProject: selfGrant.selfGrantProject,
       setProjectRestricted: selfGrant.setProjectRestricted,
       setBoardScan: wireBoardScan({ tracking: trackingRepository, jobs, unitOfWork, bus, clock, onResumed: () => {}, log: () => {} }),
+      contentCleanup: contentCleanup.api,
       removeProject: projectRemoval.removeProject,
       previewProjectRemoval: projectRemoval.previewProjectRemoval,
       advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
@@ -2142,7 +2201,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github: fakeGitHub, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, autoLog: worklog.autoLog, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.api.record, repository: usage.repository, unitOfWork, tools: USAGE_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), errors: errorsHarness({ record: errors.record, repository: errors.repository, unitOfWork, tools: KNOWN_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), speed: speedHarness({ record: speed.record, repository: speed.repository, unitOfWork, tools: KNOWN_TOOLS }), attention: attentionHarness(attention), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github: fakeGitHub, notifier, clock, pollCycle: recordedPollCycle, contentCleanup: contentCleanup.cleanup, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, autoLog: worklog.autoLog, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.api.record, repository: usage.repository, unitOfWork, tools: USAGE_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), errors: errorsHarness({ record: errors.record, repository: errors.repository, unitOfWork, tools: KNOWN_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), speed: speedHarness({ record: speed.record, repository: speed.repository, unitOfWork, tools: KNOWN_TOOLS }), attention: attentionHarness(attention), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -2268,6 +2327,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost, owners: memberProjectOwners, identity: wiredIdentity, log });
   // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
   const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
+  const contentCleanup = wireContentCleanup({ storage, tracking: trackingRepository, jobs, github, settings, accountNames: translatorAccountNamesOf(wiredIdentity.accounts), unitOfWork, bus, clock, onEnabled: () => void contentCleanupLoop.runNow(), log });
+  const contentCleanupLoop = new ContentCleanupLoop({ cleanup: contentCleanup.cleanup, store: contentCleanup.store, clock, log, errors: errors.api.reporter, ...(real.cleanupSchedule ? { schedule: real.cleanupSchedule } : {}) });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
   const saveBacklogFilterUseCase = new SaveBacklogFilter({ repository: trackingRepository, unitOfWork, clock });
@@ -2386,6 +2447,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     selfGrantProject: selfGrant.selfGrantProject,
     setProjectRestricted: selfGrant.setProjectRestricted,
     setBoardScan: wireBoardScan({ tracking: trackingRepository, jobs, unitOfWork, bus, clock, onResumed: () => scheduler.wake(), log }),
+    contentCleanup: contentCleanup.api,
+    contentCleanupLoop,
     removeProject: (seq, remover) => {
       const result = projectRemoval.removeProject(seq, remover); // đã commit
       if (result.kind === "removed" && result.kept > 0) translationWorker.nudge(); // 018: gỡ board tạm dừng có thể vừa thả job

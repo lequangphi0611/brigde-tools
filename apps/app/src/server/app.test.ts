@@ -224,7 +224,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     const body = JSON.parse(text);
     expect(body.issue).toEqual({
       id: "I_A", projectId: "org:fake/1", repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12",
-      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z", listening: true, notScannedSince: null,
+      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z", listening: true, notScannedSince: null, contentsCleanedAt: null,
     });
     expect(body.contents.map((c: { kind: string }) => c.kind)).toEqual(["title", "body", "comment"]);
     expect(body.contents[0]).toMatchObject({ id: "title:I_A", source: "題名", translation: { text: "[vi] 題名", stale: false }, job: null });

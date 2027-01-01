@@ -5,6 +5,8 @@ import {
   type GitHubIssueSnapshot,
   type IssueDetails,
   type IssueRef,
+  type IssueState,
+  type IssueStates,
   type ProjectDescription,
   type ProjectIssueStamp,
   type ProjectRef,
@@ -251,6 +253,18 @@ export class FakeGitHub implements GitHubGateway {
       (i) => i.repo.toLowerCase() === ref.repo.toLowerCase() && i.number === ref.number,
     );
     return found ? { ...found, comments: [...found.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : null;
+  }
+
+  /** 230: trạng thái của item trên board, không thì `extraIssueStates` (mặc định OPEN), như `fake-gh.mjs`. */
+  async fetchIssueStates(nodeIds: readonly string[]): Promise<IssueStates> {
+    this.maybeFail();
+    const known = new Map<string, IssueState>();
+    for (const board of this.allBoards()) {
+      for (const i of board.extraIssues ?? []) known.set(i.nodeId, { nodeId: i.nodeId, state: board.extraIssueStates?.[i.nodeId] ?? "OPEN", updatedAt: i.updatedAt });
+      for (const item of board.items) if (item.kind === "issue") known.set(item.issue.nodeId, { nodeId: item.issue.nodeId, state: item.state ?? "OPEN", updatedAt: item.issue.updatedAt });
+    }
+    const ids = [...new Set(nodeIds)];
+    return { issues: ids.flatMap((id) => known.get(id) ?? []), missing: ids.filter((id) => !known.has(id)) };
   }
 
   async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {

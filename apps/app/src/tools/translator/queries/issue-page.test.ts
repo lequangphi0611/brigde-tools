@@ -86,7 +86,7 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("zzz", { kind: "all" }, "local")).toBeUndefined();
     tracking.saveIssue(issue("M", { contentsLoaded: false, repo: null, number: null, url: null }));
     expect(page.get("M", { kind: "all" }, "local")).toEqual({
-      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true, notScannedSince: null },
+      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true, notScannedSince: null, contentsCleanedAt: null },
       contents: [],
       translateNow: { count: 0, requesterKeyProblem: null },
       read: { unread: false, lastTranslatedAt: null },

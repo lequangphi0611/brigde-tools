@@ -103,20 +103,23 @@ export class LoadIssueOnDemand {
       const current = repository.getIssue(snap.nodeId);
       if (!current) return { kind: "issue_not_on_board" };
       if (!this.inScope(snap.nodeId, scope)) return { kind: "out_of_scope" };
+      const occurredAt = clock.now().toISOString();
+      repository.setContentsFetched(snap.nodeId, occurredAt); // 230: vừa có người cần, đừng dọn lại ngay
+      const cleaned = current.contentsCleanedAt !== undefined;
       // Issue mở: poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub thì không ghi đè.
       // Issue đóng: `skip_closed` chỉ tiến mốc, không ghi nội dung, nên mốc không nói gì về nội dung → luôn ghi (im lặng).
-      if (!current.closed && current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: this.release(snap.nodeId) };
+      if (!current.closed && current.contentsLoaded && !cleaned && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: this.release(snap.nodeId) };
       const refreshed = refreshIssue({
         repository,
         previous: current,
         snapshot: snap,
         observedUpdatedAt: snap.updatedAt,
         closed: current.closed,
-        occurredAt: clock.now().toISOString(),
+        occurredAt,
         silent: !isListening(current),
       });
-      // Issue đóng, hoặc snapshot không mới hơn mốc: lưu im lặng (005b: comment lúc đóng không tính là mới).
-      const silent = current.closed || !isAfter(snap.updatedAt, current.ghUpdatedAt);
+      // Issue đóng, hoặc snapshot không mới hơn mốc: lưu im lặng (005b: comment lúc đóng không tính là mới). 230: issue đã dọn mà đang mở thì dịch bù như poll.
+      const silent = current.closed || (!cleaned && !isAfter(snap.updatedAt, current.ghUpdatedAt));
       const events = silent ? [] : refreshed.events;
       if (events.length > 0) publisher.publish(events);
       return { kind: "opened", issueId: snap.nodeId, events: events.length + this.release(snap.nodeId) };
