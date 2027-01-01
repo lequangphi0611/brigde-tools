@@ -8,6 +8,8 @@ export interface ActiveProject extends PollProjectConfig {
   readonly seq: number;
   /** Admin đang tạm dừng quét board này (018); vắng = không. */
   readonly paused?: true;
+  /** Đang chờ vòng quét bù, từ lúc admin bấm quét lại (018); vắng = không. */
+  readonly catchingUpSince?: string;
 }
 
 /**

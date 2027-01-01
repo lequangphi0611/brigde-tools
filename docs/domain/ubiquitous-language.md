@@ -100,7 +100,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Adapter gh | `GhCliGateway` | Tracking | Adapter thật của `GitHubGateway`: gọi `gh api graphql` qua `runGhCli` (không shell, query + biến qua stdin), ADR-0010 |
 | Listen / Unlisten | `Issue.listening` | Tracking | Theo dõi **một issue** hay không. Unlisten = dừng cả dịch lẫn báo. Với cả board thì dùng Tạm dừng quét |
 | Tạm dừng quét | `BoardScan` (`on`, `paused`, `catching_up`), `SetBoardScan`, event `BoardScanPaused` | Tracking | (018, ADR-0088) Admin cho app thôi hỏi GitHub về một board mà giữ dữ liệu và quyền xem. **Khác** Tạm dừng hàng đợi dịch (mọi board, vẫn quét) và Gỡ board (xoá dữ liệu) |
-| Quét bù | `catching_up`, event `IssuesScannedAgain` | Tracking | (018) Vòng quét thành công đầu tiên sau khi bấm Quét lại. Trước lúc đó dữ liệu của board vẫn là của lúc tạm dừng |
+| Quét bù | `catching_up`, event `PausedIssuesReleased` | Tracking | (018) Vòng quét thành công đầu tiên sau khi bấm Quét lại. Trước lúc đó dữ liệu của board vẫn là của lúc tạm dừng |
 | Board đang quét | `IssueBoard.projectScanned` | Tracking | (018) Board đang theo dõi và ở `on`. Chỉ board này được tính vào đóng hiệu lực; quyền xem thì theo `projectActive` (đang theo dõi) |
 | Job đang giữ | `TranslationJob.held` | Translation | (018) Job của issue không còn board nào quét: không được lấy, không tính là đang chờ. Thả thì thành dịch bù |
 | Kế thừa listen | `listening: null` | Tracking | Issue không đặt riêng → có theo dõi, miễn là còn board đang quét |

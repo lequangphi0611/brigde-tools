@@ -12,9 +12,11 @@ import { HoldJobsOnBoardScan } from "../../translation/application/hold-jobs-on-
 import { SqliteTranslationJobRepository } from "../../translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
+import { LoadIssueOnDemand } from "./load-issue-on-demand.ts";
 import { PollCycle } from "./poll-cycle.ts";
 import { formatPollLine } from "./poll-line.ts";
 import { PollRound } from "./poll-round.ts";
+import { RemoveProject } from "./remove-project.ts";
 import { SetBoardScan } from "./set-board-scan.ts";
 
 // 018: vòng quét với board tạm dừng, trên SQLite thật, event bus thật và hàng đợi dịch thật.
@@ -33,6 +35,8 @@ let clock: ControllableClock;
 let events: DomainEvent[];
 let set: SetBoardScan;
 let round: PollRound;
+let onDemand: LoadIssueOnDemand;
+let remove: (seq: number) => void;
 /** Chạy trong lúc app chờ GitHub quét board. */
 let whileScanning: (() => void) | null;
 
@@ -55,11 +59,11 @@ beforeEach(async () => {
   whileScanning = null;
   const unitOfWork = new SqliteUnitOfWork(db);
   const bus = new InProcessEventBus();
-  for (const type of ["ContentChanged", "IssueDiscovered", "IssueAssigneesChanged", "BoardScanPaused", "IssuesScannedAgain"] as const) bus.subscribe(type, (e) => void events.push(e));
+  for (const type of ["ContentChanged", "IssueDiscovered", "IssueAssigneesChanged", "BoardScanPaused", "PausedIssuesReleased"] as const) bus.subscribe(type, (e) => void events.push(e));
   bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
   const hold = new HoldJobsOnBoardScan(jobs);
   bus.subscribe("BoardScanPaused", hold.paused);
-  bus.subscribe("IssuesScannedAgain", hold.scannedAgain);
+  bus.subscribe("PausedIssuesReleased", hold.released);
   const scan = github.scanProject.bind(github);
   github.scanProject = async (p, o) => {
     const result = await scan(p, o);
@@ -67,6 +71,9 @@ beforeEach(async () => {
     return result;
   };
   set = new SetBoardScan({ repository: repo, unitOfWork, publisher: bus, clock });
+  onDemand = new LoadIssueOnDemand({ github, repository: repo, unitOfWork, publisher: bus, clock, host: "x" });
+  const remover = new RemoveProject({ repository: repo, audience: { audienceOf: () => new Map(), usernamesOf: () => new Map() }, unitOfWork, publisher: bus, clock });
+  remove = (seq) => void expect(remover.run(seq, { userId: 7, scope: { kind: "all" } })).toMatchObject({ kind: "removed" });
   round = new PollRound({
     projects: new SqliteConfiguredProjects(repo), clock,
     createCycle: (project) => new PollCycle({ github, repository: repo, unitOfWork, publisher: bus, clock, project, elapsedClock: () => 0, classifyStorageError: () => undefined }),
@@ -104,6 +111,18 @@ describe("tạm dừng (018)", () => {
   });
 });
 
+describe("tạm dừng một board khác trong lúc vòng đang chạy (018)", () => {
+  it("tới lượt board đó thì không gọi GitHub nữa", async () => {
+    let calls = 0;
+    whileScanning = () => {
+      calls++;
+      if (state(2) === "on") pause(2);
+    };
+    expect(await poll()).toEqual(["1 OK", "2 SKIP"]);
+    expect(calls).toBe(1);
+  });
+});
+
 describe("quét lại (018)", () => {
   it("AC-4, AC-5 dịch bù mọi thứ đã lỡ với lý do riêng, không phát việc assign; vòng sau báo như thường", async () => {
     board(1, issue("OLD", "08:00"), issue("A", "09:00"), issue("B", "09:00"));
@@ -119,10 +138,10 @@ describe("quét lại (018)", () => {
     clock.set(t("13:00"));
     resume(1);
     expect(state(1)).toBe("catching_up");
-    const [report] = (await round.run()).projects;
+    const report = (await round.run()).projects.find((p) => p.seq === 1);
     expect(formatPollLine(report!.report, 1)).toContain("[poll] OK project=1 ");
     expect(formatPollLine(report!.report, 1)).toContain(" catchUp=1 ");
-    expect(take()).toEqual(["B catch_up body:B", "IssueDiscovered", "N catch_up title:N,body:N", "A catch_up comment:c1", "IssuesScannedAgain"]);
+    expect(take()).toEqual(["B catch_up body:B", "IssueDiscovered", "N catch_up title:N,body:N", "A catch_up comment:c1", "PausedIssuesReleased"]);
     expect(repo.getProject(P(1))!.scan).toEqual({ state: "on", pausedAt: null, pausedBy: null, resumedAt: "2026-11-20T13:00:00.000Z" });
     expect(repo.getIssue("X")).toMatchObject({ closed: true, contentsLoaded: false });
     expect(repo.getAssigneeSets(["A"]).get("A")?.logins).toEqual(["an"]);
@@ -138,13 +157,14 @@ describe("quét lại (018)", () => {
   it("AC-7 quét bù hỏng thì vẫn chờ; vòng sau vẫn là dịch bù", async () => {
     pause(1);
     board(1, issue("OLD", "08:00"), issue("N", "10:00"));
+    pause(2);
     resume(1);
     take();
     github.failNext(1, "network");
-    expect(await poll()).toEqual(["1 FAIL", "2 OK"]);
+    expect(await poll()).toEqual(["1 FAIL"]);
     expect([state(1), take()]).toEqual(["catching_up", []]);
     await poll();
-    expect([state(1), take()]).toEqual(["on", ["IssueDiscovered", "N catch_up title:N,body:N", "IssuesScannedAgain"]]);
+    expect([state(1), take()]).toEqual(["on", ["IssueDiscovered", "N catch_up title:N,body:N", "PausedIssuesReleased"]]);
   });
 
   it("tạm dừng rồi quét lại trong lúc chờ GitHub: lần quét đó là quét bù", async () => {
@@ -167,7 +187,7 @@ describe("quét lại (018)", () => {
     take();
     const report = (await round.run()).projects.find((p) => p.seq === 3)!.report;
     expect(report).toMatchObject({ status: "BASELINE", catchUp: true });
-    expect([state(3), take()]).toEqual(["on", ["IssuesScannedAgain"]]);
+    expect([state(3), take()]).toEqual(["on", ["PausedIssuesReleased"]]);
   });
 
   it("AC-3, AC-4 job đang giữ được thả lúc quét bù xong, không phải lúc bấm", async () => {
@@ -194,7 +214,7 @@ describe("issue nằm trên hai board (018 AC-8)", () => {
     take();
     board(2, issue("S", "10:00", { comments: [cm("c1", "09:30")] }));
     await poll();
-    expect(take()).toEqual(["S new_comment comment:c1", "IssuesScannedAgain"]);
+    expect(take()).toEqual(["S new_comment comment:c1", "PausedIssuesReleased"]);
   });
 
   it("đóng hay mở theo board đang quét; quét lại thì dịch bù cả comment lúc bị coi là đóng", async () => {
@@ -211,7 +231,7 @@ describe("issue nằm trên hai board (018 AC-8)", () => {
     resume(1);
     take();
     await poll();
-    expect(take()).toEqual(["S catch_up comment:c1", "IssuesScannedAgain"]);
+    expect(take()).toEqual(["PausedIssuesReleased", "S catch_up comment:c1", "PausedIssuesReleased"]);
     expect(repo.getIssue("S")).toMatchObject({ closed: false });
   });
 
@@ -234,5 +254,77 @@ describe("issue nằm trên hai board (018 AC-8)", () => {
     resume(2);
     await poll();
     expect(queue()).toEqual(["S: title:S=catch_up body:S=catch_up"]);
+  });
+
+  it.each([[1, 2], [2, 1]])("quét bù board %i không làm im lặng thay đổi mà board %i còn đang quét chưa kịp báo", async (p, q) => {
+    const old = issue("OLD", "08:00");
+    board(p, old, issue("S", "09:00"));
+    board(q, issue("S", "09:00"));
+    await poll();
+    for (const j of jobs.list()) jobs.drop(j.id);
+    pause(p);
+    const changed = issue("S", "10:00", { comments: [cm("c1", "09:30")], assignees: ["an"] });
+    board(p, old, changed, issue("NEW", "10:00"), issue("ONLY", "10:00"));
+    board(q, changed, issue("NEW", "10:00"));
+    resume(p);
+    take();
+    await poll();
+    const seen = take();
+    expect(seen).toEqual(expect.arrayContaining(["S new_comment comment:c1", "NEW new_issue title:NEW,body:NEW", "IssueAssigneesChanged", "ONLY catch_up title:ONLY,body:ONLY"]));
+    expect(seen.filter((e) => e.startsWith("S ") || e.startsWith("NEW "))).toHaveLength(2);
+  });
+
+  it("board còn lại quét hỏng đúng vòng quét bù: issue nằm chung vẫn được báo, kể cả vừa assign", async () => {
+    board(1, issue("OLD", "08:00"), issue("S", "09:00"));
+    board(2, issue("S", "09:00"));
+    await poll();
+    pause(1);
+    const changed = issue("S", "10:00", { comments: [cm("c1", "09:30")], assignees: ["an"] });
+    board(1, issue("OLD", "08:00", { assignees: ["an"] }), changed);
+    board(2, changed);
+    resume(1);
+    take();
+    github.failNext(1, "network");
+    expect(await poll()).toEqual(["2 FAIL", "1 OK"]);
+    expect(take()).toEqual(["S new_comment comment:c1", "IssueAssigneesChanged", "PausedIssuesReleased"]);
+  });
+});
+
+describe("job đang giữ luôn có đường được thả (018)", () => {
+  it("board cấu hình bị bỏ khỏi file lúc tạm dừng: issue sang board đang quét thì thả", async () => {
+    board(1, issue("OLD", "08:00"), issue("N", "09:00"));
+    await poll();
+    pause(1);
+    repo.removeProject(P(1), t("12:30"));
+    board(2, issue("N", "09:00"));
+    await poll();
+    expect(queue()).toEqual(["N: title:N=catch_up body:N=catch_up"]);
+  });
+
+  it("gỡ board tạm dừng: issue được giữ lại thì thả, trừ issue còn ở một board tạm dừng khác", async () => {
+    board(1, issue("OLD", "08:00"), issue("S", "09:00"), issue("K", "09:00"), issue("N", "09:00"));
+    board(2, issue("S", "09:00"), issue("K", "09:00"));
+    await poll();
+    board(2, issue("K", "09:00"));
+    await poll();
+    pause(1);
+    pause(2);
+    expect(queue().map((q) => q.split(":")[0])).toEqual(["S giữ", "K giữ", "N giữ"].sort());
+    take();
+    remove(1);
+    expect(take()).toEqual(["PausedIssuesReleased"]);
+    expect(queue().filter((q) => !q.startsWith("N")).map((q) => q.split(":")[0])).toEqual(["K giữ", "S"]);
+  });
+
+  it("người dùng tự mở issue trên board tạm dừng: bản dịch đang giữ được chạy, dù nội dung không đổi", async () => {
+    board(1, issue("OLD", "08:00"), issue("N", "09:00"), issue("S", "09:00"));
+    board(2, issue("S", "09:00"));
+    await poll();
+    pause(1);
+    take();
+    expect(await onDemand.load("N", { kind: "all" })).toMatchObject({ kind: "opened", events: 1 });
+    expect(queue()).toContain("N: title:N=catch_up body:N=catch_up");
+    expect(take()).toEqual(["PausedIssuesReleased"]);
+    expect(await onDemand.load("S", { kind: "all" })).toMatchObject({ kind: "opened", events: 0 });
   });
 });

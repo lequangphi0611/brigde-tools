@@ -18,7 +18,7 @@ const EMPTY_STATS = {
 } as const;
 
 /**
- * Vòng poll (013a, ADR-0021): đọc project đang theo dõi (theo `seq`) mỗi đầu vòng, chạy chu kỳ từng project tuần tự, bỏ qua project tạm dừng quét (018).
+ * Vòng poll (013a, ADR-0021): đọc project đang theo dõi (theo `seq`) mỗi đầu vòng, chạy chu kỳ từng project tuần tự, bỏ qua project tạm dừng quét, project chờ quét bù xếp cuối (018).
  * Lỗi của một project (kể cả ném lỗi lạ) chỉ làm project đó FAIL. Gọi `run()` khi đang chạy thì nhận kết quả vòng đó.
  */
 export class PollRound {
@@ -38,8 +38,9 @@ export class PollRound {
   private async runOnce(): Promise<PollRoundReport> {
     const { projects, createCycle, clock } = this.deps;
     const entries: ProjectPollReport[] = [];
-    for (const project of projects.list()) {
-      if (project.paused) continue; // 018
+    // 018: board chờ quét bù quét sau cùng, để issue nằm chung được board vẫn quét thấy trước và báo như thường.
+    const turns = projects.list().filter((p) => !p.paused);
+    for (const project of [...turns.filter((p) => p.catchingUpSince === undefined), ...turns.filter((p) => p.catchingUpSince !== undefined)]) {
       let report: PollReport;
       try {
         report = await createCycle(project).run();

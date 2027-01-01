@@ -117,6 +117,8 @@ export interface StatusQueryDeps {
   readonly backupStatus: () => BackupStatus | null;
 }
 
+type LastPoll = ReturnType<StatusQueryDeps["pollRecords"]["last"]>;
+
 const engineRunView = (r: EngineRunRecord): EngineRunView => ({ at: r.at, outcome: r.outcome, provider: r.provider ?? null });
 
 /**
@@ -185,24 +187,31 @@ export class StatusQuery {
     return this.deps.configuredProjects.list().length > 0;
   }
 
-  /** (018) Có board nào đang được quét không: tạm dừng hết thì vòng poll trống, bản ghi cũ không nói lên lỗi hay trễ. */
-  private scanning(): boolean {
-    return this.deps.configuredProjects.list().some((p) => !p.paused);
+  /**
+   * (018) Bản ghi vòng quét còn nói lên lỗi hay trễ không, và trễ tính từ lúc nào. Tạm dừng hết thì vòng poll trống: không lỗi, không trễ. Chỉ có board chờ
+   * quét bù mà chưa quét được vòng nào thì bản ghi là của trước khi dừng: bỏ qua, tính trễ từ lúc bấm quét lại.
+   */
+  private watch(lastPoll: LastPoll): { readonly scanning: boolean; readonly lastPoll: LastPoll; readonly since: string | null } {
+    const scanned = this.deps.configuredProjects.list().filter((p) => !p.paused);
+    const resumed = scanned.flatMap((p) => p.catchingUpSince ?? []).sort()[0];
+    const stale = resumed !== undefined && scanned.every((p) => p.catchingUpSince !== undefined) && (lastPoll === null || Date.parse(lastPoll.finishedAt) < Date.parse(resumed));
+    return { scanning: scanned.length > 0, lastPoll: stale ? null : lastPoll, since: stale ? resumed : (lastPoll?.finishedAt ?? null) };
   }
 
-  private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
-    if (!this.scanning()) return false;
-    return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
+  private overdue(lastPoll: LastPoll): boolean {
+    const { scanning, since } = this.watch(lastPoll);
+    return scanning && pollOverdue(since, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
   }
 
   private problems(
     environment: EnvironmentState,
     aiProvider: AiProviderName,
-    lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
+    lastPoll: LastPoll,
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
     backup: BackupStatus | null,
   ): StatusProblem[] {
-    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.scanning(), lastEngineRun, backupFailed: backup !== null });
+    const watch = this.watch(lastPoll);
+    return statusProblems({ environment, aiProvider, lastPoll: watch.lastPoll, pollOverdue, pollConfigured: watch.scanning, lastEngineRun, backupFailed: backup !== null });
   }
 }

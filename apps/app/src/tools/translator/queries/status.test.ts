@@ -10,11 +10,12 @@ import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-u
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { SCANNING } from "../contexts/tracking/domain/board-scan.ts";
+import type { ActiveProject } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { AiProviderCheck, AiProviderName } from "../contexts/operations/domain/environment-report.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; paused?: boolean; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number }; backup?: BackupStatus } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; boards?: readonly Partial<Pick<ActiveProject, "paused" | "catchingUpSince">>[]; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number }; backup?: BackupStatus } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -31,7 +32,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: {
     clock,
   });
   const query = new StatusQuery({
-    environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [], ...(opts.paused ? { paused: true as const } : {}) }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
+    environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : (opts.boards ?? [{}]).map((b, i) => ({ id: `org:o/${i + 1}`, seq: i + 1, owner: "o", ownerType: "org" as const, number: i + 1, statusField: "Status", closedStatuses: [], ...b }))) }, unitOfWork: new SqliteUnitOfWork(db), clock,
     pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null }, pushMetrics: () => opts.push ?? { connections: 0, requestsPerSecond: 0 }, backupStatus: () => opts.backup ?? null,
     aiProvider: () => (ai.reads++, ai.current),
   });
@@ -137,14 +138,33 @@ describe("StatusQuery (009)", () => {
   });
 });
 
-describe("StatusQuery khi mọi board tạm dừng quét (018 AC-11)", () => {
-  it("không báo quét lỗi hay quét trễ; vẫn là đã có project", () => {
-    for (const [paused, problems] of [[true, []], [false, ["poll_failed"]]] as const) {
-      const s = setup({ paused });
-      s.pollRecords.record({ finishedAt: "2026-11-20T02:00:00.000Z", status: "FAIL", reason: "network" }, false);
-      expect(s.query.get()).toMatchObject({ problems, poll: { configured: true, overdue: !paused } });
-      expect(s.query.summary()).toEqual({ problems });
-    }
+describe("StatusQuery với board tạm dừng quét (018 AC-11)", () => {
+  const paused = { paused: true as const };
+  const resumedAt = (catchingUpSince: string) => ({ catchingUpSince });
+  const check = (boards: readonly Partial<ActiveProject>[], status: "OK" | "FAIL", finishedAt = "2026-11-20T02:00:00.000Z") => {
+    const s = setup({ boards });
+    s.pollRecords.record({ finishedAt, status, ...(status === "FAIL" ? { reason: "network" as const } : {}) }, status === "OK");
+    const { problems, poll } = s.query.get();
+    expect(s.query.summary()).toEqual({ problems });
+    expect(poll).toMatchObject({ configured: true, last: { status } });
+    return [problems, poll.overdue];
+  };
+
+  it("mọi board tạm dừng: không báo quét lỗi hay quét trễ; vẫn là đã có project", () => {
+    expect(check([paused, paused], "FAIL")).toEqual([[], false]);
+    expect(check([paused, paused], "OK")).toEqual([[], false]);
+  });
+
+  it("còn một board đang quét: cảnh báo như cũ", () => {
+    expect(check([paused, {}], "FAIL")).toEqual([["poll_failed"], true]);
+    expect(check([paused, {}], "OK")).toEqual([["poll_overdue"], true]);
+    expect(check([resumedAt("2026-12-01T02:59:00.000Z"), {}], "OK")).toEqual([["poll_overdue"], true]);
+  });
+
+  it("vừa bấm quét lại sau khi dừng hết: bỏ qua bản ghi trước lúc dừng, tính trễ từ lúc bấm", () => {
+    expect(check([paused, resumedAt("2026-12-01T02:59:00.000Z")], "FAIL")).toEqual([[], false]);
+    expect(check([resumedAt("2026-12-01T02:30:00.000Z")], "OK")).toEqual([["poll_overdue"], true]);
+    expect(check([resumedAt("2026-12-01T02:58:00.000Z")], "FAIL", "2026-12-01T02:59:00.000Z")).toEqual([["poll_failed"], false]);
   });
 });
 

@@ -81,11 +81,11 @@ export interface BoardScanPaused {
 }
 
 /**
- * 018 (ADR-0088): vòng quét của `projectId` vừa thấy lại các issue mà trước đó có thể không board nào quét. Phát khi quét bù xong (mọi issue của
- * board), và ở mỗi vòng có issue nằm chung với một board đang tạm dừng (issue có thể mới được đưa sang board này).
+ * 018 (ADR-0088): các issue này không còn phải chờ board tạm dừng; job của chúng có thể đang không bị giữ. Phát khi quét bù xong (mọi issue của board),
+ * khi vòng quét thường thấy issue còn nằm ở một board không quét, khi gỡ board tạm dừng (issue được giữ lại), và khi người dùng tự mở hay tải lại issue.
  */
-export interface IssuesScannedAgain {
-  readonly type: "IssuesScannedAgain";
+export interface PausedIssuesReleased {
+  readonly type: "PausedIssuesReleased";
   readonly projectId: string;
   readonly issueIds: readonly string[];
   readonly occurredAt: string;
@@ -99,4 +99,4 @@ export type TrackingEvent =
   | ProjectRemoved
   | ProjectSelfGranted
   | BoardScanPaused
-  | IssuesScannedAgain;
+  | PausedIssuesReleased;

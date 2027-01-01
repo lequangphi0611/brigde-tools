@@ -12,7 +12,7 @@ let hold: HoldJobsOnBoardScan;
 const add = (issueId: string, reason: ContentChangeReason = "new_issue", at = T(1), content = "body") => jobs.enqueue({ projectId: "p", issueId, contentIds: [`${content}:${issueId}`], reason, occurredAt: at });
 const ask = (issueId: string, at = T(3)) => jobs.requestTranslation({ projectId: "p", issueId, contentIds: [`body:${issueId}`], occurredAt: at, requester: { userId: 1, keyRule: "app" } });
 const pause = (...issueIds: string[]) => hold.paused({ type: "BoardScanPaused", projectId: "p", issueIds, occurredAt: T(2) });
-const scanned = (at: string, ...issueIds: string[]) => hold.scannedAgain({ type: "IssuesScannedAgain", projectId: "p", issueIds, occurredAt: at });
+const scanned = (at: string, ...issueIds: string[]) => hold.released({ type: "PausedIssuesReleased", projectId: "p", issueIds, occurredAt: at });
 const of = (issueId: string) => jobs.listJobsForIssue(issueId);
 const reasons = (issueId: string) => of(issueId).flatMap((j) => j.items.map((i) => `${i.contentId}=${i.reason}`));
 

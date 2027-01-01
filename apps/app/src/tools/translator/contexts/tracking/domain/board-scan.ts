@@ -31,6 +31,13 @@ export function caughtUpScan(scan: BoardScan): BoardScan {
   return { ...scan, state: "on", pausedAt: null, pausedBy: null };
 }
 
+/** Trong các hàng đã cho: issue nằm trên board đang tạm dừng (hoặc chờ quét bù) mà không nằm trên board nào đang được quét. */
+export function onlyOnPausedBoards(boards: readonly IssueBoard[]): Set<string> {
+  const on = boards.filter((b) => b.onBoard && b.projectActive);
+  const scanned = new Set(on.filter((b) => b.projectScanned).map((b) => b.issueId));
+  return new Set(on.map((b) => b.issueId).filter((id) => !scanned.has(id)));
+}
+
 /** Issue đang nằm trên board `projectId` mà không nằm trên board nào đang được quét. */
 export function issuesNobodyScans(projectId: string, boards: readonly IssueBoard[]): string[] {
   const scanned = new Set(boards.filter((b) => b.onBoard && b.projectScanned && b.projectId !== projectId).map((b) => b.issueId));

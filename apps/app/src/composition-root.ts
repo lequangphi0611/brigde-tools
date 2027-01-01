@@ -919,7 +919,7 @@ function wireBoardScan(w: {
 }): TranslatorApiDeps["setBoardScan"] {
   const jobs = new HoldJobsOnBoardScan(w.jobs);
   w.bus.subscribe("BoardScanPaused", jobs.paused);
-  w.bus.subscribe("IssuesScannedAgain", jobs.scannedAgain);
+  w.bus.subscribe("PausedIssuesReleased", jobs.released);
   const setScan = new SetBoardScan({ repository: w.tracking, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
   return (seq, paused, by) => {
     const result = setScan.run(seq, paused, by); // đã commit (ném → rollback, không log)

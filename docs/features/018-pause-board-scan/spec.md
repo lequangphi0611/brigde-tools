@@ -31,20 +31,21 @@ Là admin, tôi muốn tạm dừng quét một board đang không ai dùng mà 
 - Dữ liệu, quyền xem, board đang xem, bộ lọc, dấu đã đọc, Ghim, Quan tâm giữ nguyên. Việc có người mở board vẫn được ghi (228).
 - **Bản dịch đang chờ** của issue không còn board nào khác đang quét thì app **giữ lại**: không dịch, không tính vào số đang chờ hay thời gian chờ (trang Tốc độ, Cần xử lý, Tình trạng), không hiện "Đang chờ dịch" ở issue. Bản dịch đang chạy thì chạy nốt; hỏng thì giữ lại, không thử tiếp. Job mà có người bấm Dịch ngay thì không giữ.
 - Issue còn nằm trên một board khác đang quét thì theo board đó, như chưa có gì xảy ra. Issue đóng hay mở chỉ tính theo các board đang quét, vì trạng thái ở board tạm dừng đã cũ. Issue chỉ nằm trên board tạm dừng thì giữ trạng thái cuối.
-- Người dùng tự mở issue bằng URL, tải nội dung, hay bấm Dịch ngay thì app vẫn lấy và dịch issue đó: đó là việc của một người, không phải quét.
+- Người dùng tự mở issue bằng URL, tải nội dung, hay bấm Dịch ngay thì app vẫn lấy và dịch issue đó, kể cả bản dịch đang giữ: đó là việc của một người, không phải quét.
 - Tạm dừng hết mọi board thì trang Tình trạng không báo quét trễ hay quét lỗi.
 
 **Lúc quét lại: dịch bù, không báo dồn.**
 - App quét board ngay, lấy mọi nội dung mới hoặc đổi từ lúc tạm dừng của các issue đang mở, rồi xếp dịch. Issue đã đóng thì không dịch, như thường. Không giới hạn số lượng.
 - Bản dịch đang giữ được thả cùng lúc. Issue đóng trong lúc tạm dừng thì job bị bỏ.
 - Mọi thứ thấy ở vòng quét bù là **dịch bù**: không toast, không làm issue thành chưa đọc, không lên chuông. Ai được assign trong lúc tạm dừng cũng không được báo; issue vẫn nằm ở tab Liên quan. Cũng **không có** toast tóm tắt "N mục mới" mà bản cũ của roadmap định làm: epic đổi thành không báo dồn, và người bấm Quét lại đang nhìn màn hình nên không cần toast.
+- Issue còn đang mở trên một board khác vẫn quét thì không phải dịch bù: board đó chưa từng ngừng báo, nên thay đổi vẫn được báo như thường dù vòng quét bù thấy trước.
 - Dịch bù xếp sau mọi việc dịch khác, để một board lâu ngày không làm người đang dùng board khác phải chờ.
 - Từ vòng quét sau thì báo như thường.
 - Vài issue lỗi lẻ trong vòng quét bù không giữ board lại ở `catching_up`: vòng sau xử lý chúng như nội dung mới bình thường, nên có thể có vài thông báo.
 
 **Board không ai mở (228).** Board tạm dừng ra khỏi danh sách, khỏi dòng ở Cần xử lý và khỏi trang Tốc độ. Quét lại thì đếm 30 ngày lại từ ngày bấm. Issue nằm chung giữa một board không ai mở và một board tạm dừng thì vẫn tính job của nó cho board không ai mở, vì chỉ board đó còn làm nó được dịch.
 
-**Gỡ, thêm lại.** Gỡ board đang tạm dừng như gỡ board thường; thêm lại là board mới, đang quét. Board cấu hình bị bỏ khỏi file lúc đang tạm dừng, sau khai lại: app quét lại, lấy mốc mới như 013a.
+**Gỡ, thêm lại.** Gỡ board đang tạm dừng như gỡ board thường; thêm lại là board mới, đang quét. Issue được giữ lại vì còn thuộc board khác thì bản dịch đang giữ của nó được thả. Board cấu hình bị bỏ khỏi file lúc đang tạm dừng thì bản dịch của nó vẫn giữ, tới khi issue sang board đang quét hoặc khai lại board; khai lại thì app quét lại, lấy mốc mới như 013a.
 
 ## Acceptance criteria
 
@@ -98,7 +99,9 @@ Scenario: AC-8 Issue nằm trên hai board
   When Q coi issue là đóng, còn P lúc tạm dừng coi là mở
   Then issue là đóng; quét lại P mà P vẫn coi là mở thì issue mở lại, comment có trong lúc đó được dịch bù
   When một issue đang bị giữ được đưa thêm vào Q
-  Then job của nó được thả ở vòng quét sau của Q
+  Then job của nó được thả ở vòng quét sau của Q, kể cả khi P đã bị bỏ khỏi file cấu hình
+  When quét lại P, mà issue vừa có comment mới và người được assign mới Q chưa kịp thấy
+  Then vẫn báo như thường
 
 Scenario: AC-9 Chỉ admin
   When member gọi API tạm dừng
@@ -120,10 +123,13 @@ Scenario: AC-11 Trang Tình trạng
   Then không có cảnh báo quét lỗi hay quét trễ
   When còn một board đang quét
   Then cảnh báo như cũ
+  When quét lại một board sau khi dừng hết
+  Then bỏ qua lần quét cũ, chỉ báo trễ tính từ lúc bấm
 
 Scenario: AC-12 Gỡ board đang tạm dừng
   When gỡ rồi thêm lại
   Then board mới đang quét, không mang trạng thái cũ
+  And issue còn thuộc board khác thì bản dịch đang giữ được thả
 
 Scenario: AC-13 Tạm dừng và quét lại từ trang Dữ liệu (phần f)
   When admin bấm Tạm dừng quét ở một board không ai mở, xác nhận
@@ -141,7 +147,7 @@ Scenario: AC-15 Người xem biết nội dung cũ (phần f)
 
 | AC | Khoá bằng | File | Phần |
 |---|---|---|---|
-| AC-1, AC-2, AC-4 – AC-8 | unit | `apps/app/src/tools/translator/contexts/tracking/application/board-scan.test.ts` | b |
+| AC-1, AC-2, AC-4 – AC-8, AC-12 | unit | `apps/app/src/tools/translator/contexts/tracking/application/board-scan.test.ts` | b |
 | AC-1, AC-12 | unit | `apps/app/src/tools/translator/contexts/tracking/application/set-board-scan.test.ts` | b |
 | AC-3, AC-4, AC-6 | unit | `apps/app/src/tools/translator/contexts/translation/application/hold-jobs-on-board-scan.test.ts` | b |
 | AC-10 | unit | `apps/app/src/tools/translator/queries/idle-boards.test.ts` | b |
@@ -177,7 +183,7 @@ Tool `translator`, mức `write` (chỉ admin). Thân strict `{ "paused": boolea
 - `catching_up` thường chỉ vài giây tới vài phút. GitHub đang hỏng thì kéo dài: nói "đang chờ quét lại", dẫn sang trang Tình trạng; đừng hiện vòng xoay mãi. Vẫn cho bấm Tạm dừng.
 - Trang Dữ liệu không tự tải lại khi có tín hiệu đẩy (228). Sau khi bấm thì tự tải lại trang một lần; muốn theo dõi quét bù thì đọc `GET /api/projects/manage`, nhẹ hơn nhiều.
 - `boards.paused[].translations` là số mục đã dịch trong 30 ngày qua, kể cả trước khi dừng. Ít ý nghĩa với board tạm dừng, nên bỏ.
-- Trang Hàng đợi: `held > 0` thì một dòng "N bản dịch giữ lại vì board tạm dừng quét".
+- Trang Hàng đợi: `held > 0` thì một dòng kiểu "N bản dịch đang giữ, chờ board được quét lại". Số này có thể khác 0 khi không board nào đang tạm dừng (board cấu hình bị bỏ khỏi file lúc tạm dừng), nên đừng dẫn sang danh sách board tạm dừng như thể luôn có.
 - Trang issue: `notScannedSince` khác `null` thì nói nội dung có thể đã cũ, kèm nút có sẵn để tải nội dung mới và Dịch ngay. Nội dung chưa dịch của issue bị giữ hiện "chưa dịch", không hiện "Đang chờ dịch".
 - Trạng thái đóng của issue ở board tạm dừng cũng là của lúc dừng.
 - Thêm board đã có mà đang tạm dừng (wizard 013b) vẫn trả `already_tracked`; muốn nói thêm "đang tạm dừng quét" thì tra `seq` ở danh sách board.
@@ -193,7 +199,7 @@ Tool `translator`, mức `write` (chỉ admin). Thân strict `{ "paused": boolea
 
 ## Tác động domain
 - Thuật ngữ mới: Tạm dừng quét, Quét bù, Dịch bù (đổi nghĩa), Job đang giữ. Bỏ: Toast tóm tắt, `ProjectResumed` (chưa từng có code).
-- Tracking: `BoardScan` trên `TrackedProject`, use case `SetBoardScan`, event `BoardScanPaused` và `IssuesScannedAgain`; `ContentChanged` có thêm `reason = catch_up`; đóng hiệu lực chỉ tính board đang quét.
+- Tracking: `BoardScan` trên `TrackedProject`, use case `SetBoardScan`, event `BoardScanPaused` và `PausedIssuesReleased`; `ContentChanged` có thêm `reason = catch_up`; đóng hiệu lực chỉ tính board đang quét.
 - Translation: `TranslationJob.held`, `hold` và `release` của `TranslationJobRepository`.
 - Migration `0066-board-scan-pause`: cột mới, không đổi dữ liệu cũ.
 - ADR: `docs/architecture/adr/0088-pause-board-scan.md`.
@@ -229,4 +235,5 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2027-01-01 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 15 AC, phần b giữ AC-1 – AC-12. Gộp hai câu lệch nhau: roadmap cũ muốn một toast tóm tắt, epic chốt không báo dồn; chọn không toast nào |
 | 1b Giải pháp | 2027-01-01 | Chọn: giữ job bằng một cờ trên job, và một lý do dịch `catch_up` đi suốt từ lúc quét tới lúc báo. Phương án đã loại ở ADR-0088. Nhờ người review độc lập soát giải pháp ở bước 6 |
-| 4, 5 Code | 2027-01-01 | Viết code rồi test theo AC-1 – AC-12, migration `0066`. `pnpm typecheck` sạch, test 11140 passed, 2 skipped (chạy hai shard song song), `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật với GitHub thật |
+| 4, 5 Code | 2027-01-01 | Viết code rồi test theo AC-1 – AC-12, migration `0066`. `pnpm typecheck` sạch, test sau khi sửa theo review: 11149 passed, 2 skipped (chạy ba shard song song; hai test của `run-github-check` quá giờ vì máy bận, chạy riêng file đó 80 passed), `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật với GitHub thật |
+| 6 Review | 2027-01-01 | Độc lập: người review ở ngữ cảnh riêng, kiêm soát giải pháp, dựng ca thật và phá thử code ở 8 chỗ. Giải pháp giữ nguyên. 1 must-fix (quét bù làm mất thông báo của issue mà board khác vẫn quét nhưng chưa kịp thấy), 3 should-fix (hai đường gỡ board để job giữ mãi; mở issue bằng URL không thả job khi nội dung không đổi), 5 nit; đã sửa hết, mỗi lỗi hành vi có test. Khác đề xuất: vòng thường không báo thả cho mọi issue mà chỉ cho issue còn hàng ở một board không quét |

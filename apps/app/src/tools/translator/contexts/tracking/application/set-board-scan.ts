@@ -12,7 +12,7 @@ export type SetBoardScanResult =
 
 /**
  * Tạm dừng quét hoặc quét lại một board (018, ADR-0088), chỉ admin, mọi nguồn kể cả `config`. Tạm dừng phát `BoardScanPaused` với các issue
- * không còn board nào quét, để Translation giữ job. Quét lại chỉ đổi trạng thái: `PollCycle` quét bù rồi mới phát `IssuesScannedAgain`.
+ * không còn board nào quét, để Translation giữ job. Quét lại chỉ đổi trạng thái: `PollCycle` quét bù rồi mới phát `PausedIssuesReleased`.
  */
 export class SetBoardScan {
   constructor(private readonly deps: { repository: TrackingRepository; unitOfWork: UnitOfWork; publisher: DomainEventPublisher; clock: Clock }) {}

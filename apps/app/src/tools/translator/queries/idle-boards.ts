@@ -138,7 +138,7 @@ export class IdleBoardsQuery {
     const countedSince = opens.firstDay();
     const last = opens.lastOpens();
     const found = tracking.listProjects().flatMap((project): Found[] => {
-      if (project.scan.state === "paused") return []; // 018: không còn tốn gì
+      if (project.scan.state !== "on") return []; // 018: nằm ở danh sách tạm dừng
       const dayOf = (at: string | null): VnDate | null => (at === null ? null : vnDateOf(new Date(at)));
       const idleness = boardIdleness({ lastOpenedOn: last.get(project.id) ?? null, baselinedOn: dayOf(project.baselinedAt), resumedOn: dayOf(project.scan.resumedAt), countedSince }, today);
       if (idleness === null || idleness.idleDays < BOARD_IDLE_DAYS) return [];

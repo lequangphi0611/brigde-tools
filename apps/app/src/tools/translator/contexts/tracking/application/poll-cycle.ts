@@ -19,6 +19,7 @@ import { effectiveClosed } from "../domain/effective-closed.ts";
 import { sameLabelSet, trackedProjectId, type IssueBoard, type StoredIssue, type TrackedProject } from "../domain/issue.ts";
 import { isAfter, laterTimestamp } from "../domain/timestamps.ts";
 import { needsDetails, trackingDecision, type TrackingDecision } from "../domain/tracking-decision.ts";
+import type { IssueAssigneesChanged } from "../../../shared/events/tracking-events.ts";
 import type { PollFailureCause, PollReport, PollStats, PollWarning } from "./poll-report.ts";
 import { detailedIssue, refreshIssue } from "./refresh-issue.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
@@ -78,6 +79,8 @@ export class PollCycle {
     const projectId = trackedProjectId(project);
     const existing = repository.getProject(projectId);
     const baselined = existing?.baselinedAt != null;
+    // 018: bị tạm dừng trong lúc vòng quét đang ở board trước: khỏi gọi GitHub.
+    if (existing?.scan.state === "paused") return { status: "SKIP", reason: "paused", ms: ms() };
 
     // Pha bất đồng bộ (không ghi gì): quét rồi lấy chi tiết.
     const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true, relations: true, labels: true });
@@ -217,7 +220,7 @@ export class PollCycle {
           apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now(), heldByOthers: (fresh.others.get(stamp.nodeId) ?? []).some((b) => b.projectActive && b.onBoard) });
           // 013a: hàng project_issue và đóng hiệu lực của issue (cùng transaction; chỉ ghi khi khác).
           recordMembership(repository, projectId, stamp, again.closedHere, now());
-          if (events.length > 0) publisher.publish(catchUp ? events.map(asCatchUp) : events);
+          if (events.length > 0) publisher.publish(catchUp && !openElsewhere(others) ? events.map(asCatchUp) : events);
           return delta;
         });
         counts.newIssues += result.newIssues;
@@ -236,9 +239,11 @@ export class PollCycle {
       // 054a (D-5): quan hệ cha/con đổi thì thay, không event, không đổi mốc hay thẻ.
       recordRelations(repository, scan.issues);
       // 105 (D-1/D-2): ghi tập assignee đổi và phát `IssueAssigneesChanged` (handler ghi dấu "vừa được assign" cùng transaction).
-      // 018: quét bù thì chỉ ghi: ai được assign lúc tạm dừng không bị báo dồn.
-      const events: DomainEvent[] = [];
-      recordAssigneeSets(repository, scan.issues, now(), catchUp ? null : events, silentNotLoaded);
+      const changed: IssueAssigneesChanged[] = [];
+      recordAssigneeSets(repository, scan.issues, now(), changed, silentNotLoaded);
+      // 018: ai được assign lúc tạm dừng không bị báo dồn.
+      const inTx = catchUp ? splitBoards(repository.listBoardsOf(changed.map((e) => e.issueId)), projectId).others : undefined;
+      const events = inTx ? changed.filter((e) => openElsewhere(countedBoards(inTx.get(e.issueId)))) : changed;
       // 135: tập label đổi thì thay, không event, không đổi mốc hay thẻ.
       recordLabelSets(repository, scan.issues, now());
       if (events.length > 0) publisher.publish(events);
@@ -255,8 +260,8 @@ export class PollCycle {
   }
 
   /**
-   * 018: cuối vòng quét thành công, trong transaction của nó. Quét bù xong thì board về đang quét và mọi issue của nó được quét lại; vòng thường chỉ
-   * báo issue còn nằm trên một board đang tạm dừng, vì job của issue đó có thể đang bị giữ từ trước khi issue tới board này.
+   * 018: cuối vòng quét thành công, trong transaction của nó. Quét bù xong thì board về đang quét và mọi issue của nó được thả job. Vòng thường
+   * chỉ thả issue còn hàng ở một board không quét (kể cả board tạm dừng rồi bị bỏ khỏi file cấu hình): job có thể đã bị giữ từ trước khi issue tới board này.
    */
   private announceScanned(project: TrackedProject, scanIds: readonly string[], occurredAt: string): void {
     const { repository, publisher } = this.deps;
@@ -265,12 +270,15 @@ export class PollCycle {
       repository.saveBoardScan(project.id, caughtUpScan(project.scan));
       issueIds = repository.listIssues(project.id).map((i) => i.id);
     } else {
-      if (repository.listProjects().every((p) => p.scan.state === "on")) return;
-      issueIds = [...new Set(repository.listBoardsOf(scanIds).filter((b) => b.projectActive && b.onBoard && !b.projectScanned).map((b) => b.issueId))];
+      if (repository.listAllProjects().every((p) => p.scan.state === "on")) return;
+      issueIds = [...new Set(repository.listBoardsOf(scanIds).filter((b) => b.onBoard && !b.projectScanned).map((b) => b.issueId))];
     }
-    if (issueIds.length > 0) publisher.publish([{ type: "IssuesScannedAgain", projectId: project.id, issueIds, occurredAt }]);
+    if (issueIds.length > 0) publisher.publish([{ type: "PausedIssuesReleased", projectId: project.id, issueIds, occurredAt }]);
   }
 }
+
+/** 018: issue đang mở trên một board khác vẫn quét: board đó chưa từng ngừng báo, nên vòng quét bù của board này không được làm nó im lặng. */
+const openElsewhere = (others: ReturnType<typeof countedBoards>): boolean => others.some((b) => !b.closed);
 
 /** 018: nội dung đổi trong lúc tạm dừng vẫn được dịch, nhưng không báo (xem `ContentChangeReason`). */
 function asCatchUp(event: DomainEvent): DomainEvent {
@@ -383,7 +391,7 @@ function recordAssigneeSets(
   repository: TrackingRepository,
   stamps: readonly ProjectScan["issues"][number][],
   occurredAt: string,
-  events: DomainEvent[] | null,
+  events: IssueAssigneesChanged[] | null,
   skip: ReadonlySet<string>,
 ): void {
   const ids = stamps.map((s) => s.nodeId);

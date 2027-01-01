@@ -4,6 +4,7 @@ import type { DomainEventPublisher } from "../../../../../shared/ports/domain-ev
 import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { ProjectScope } from "../../../../../shared/project-scope.ts";
+import { onlyOnPausedBoards } from "../domain/board-scan.ts";
 import { isListening } from "../domain/issue.ts";
 import { isIssueInScope } from "../domain/issue-scope.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";
@@ -12,7 +13,7 @@ import { refreshIssue } from "./refresh-issue.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
 export type OpenIssueResult =
-  | { readonly kind: "opened"; readonly issueId: string; /** Số `ContentChanged` đã phát (>0: bên gọi nên đánh thức worker dịch). */ readonly events: number }
+  | { readonly kind: "opened"; readonly issueId: string; /** Số `ContentChanged` và `PausedIssuesReleased` đã phát (>0: bên gọi nên đánh thức worker dịch). */ readonly events: number }
   | { readonly kind: "invalid_url"; readonly reason: "invalid_url" | "wrong_host" | "not_issue_url" }
   | { readonly kind: "issue_not_found" }
   | { readonly kind: "issue_not_on_board" }
@@ -105,7 +106,7 @@ export class LoadIssueOnDemand {
       if (!this.inScope(snap.nodeId, scope)) return { kind: "out_of_scope" };
       // Issue mở: poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub thì không ghi đè.
       // Issue đóng: `skip_closed` chỉ tiến mốc, không ghi nội dung, nên mốc không nói gì về nội dung → luôn ghi (im lặng).
-      if (!current.closed && current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: 0 };
+      if (!current.closed && current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: this.release(snap.nodeId) };
       const refreshed = refreshIssue({
         repository,
         previous: current,
@@ -119,8 +120,17 @@ export class LoadIssueOnDemand {
       const silent = current.closed || !isAfter(snap.updatedAt, current.ghUpdatedAt);
       const events = silent ? [] : refreshed.events;
       if (events.length > 0) publisher.publish(events);
-      return { kind: "opened", issueId: snap.nodeId, events: events.length };
+      return { kind: "opened", issueId: snap.nodeId, events: events.length + this.release(snap.nodeId) };
     });
+  }
+
+  /** 018: người dùng tự đòi issue này, nên bản dịch đang giữ vì board tạm dừng được chạy. Trả số event đã phát. */
+  private release(issueId: string): number {
+    const { repository, publisher, clock } = this.deps;
+    const project = repository.getIssue(issueId)?.projectId;
+    if (project === undefined || !onlyOnPausedBoards(repository.listBoardsOf([issueId])).has(issueId)) return 0;
+    publisher.publish([{ type: "PausedIssuesReleased", projectId: project, issueIds: [issueId], occurredAt: clock.now().toISOString() }]);
+    return 1;
   }
 
   /** Issue trong phạm vi (031, D-1; mẫu `issue-interest.ts`): phạm vi `all` không đọc `listBoardsOf`. */
