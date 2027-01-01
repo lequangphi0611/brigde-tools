@@ -20,6 +20,7 @@ let opens: SqliteBoardOpenLog;
 let jobs: SqliteTranslationJobRepository;
 let members: Map<string, number[]>;
 let query: IdleBoardsQuery;
+let clock: ControllableClock;
 
 /** Board theo dõi từ 200 ngày trước. */
 const board = (number: number, opened: number | null, source: "config" | "app" = "app") => {
@@ -44,7 +45,7 @@ beforeEach(() => {
   opens = new SqliteBoardOpenLog(db);
   jobs = new SqliteTranslationJobRepository(db);
   members = new Map();
-  const clock = new ControllableClock();
+  clock = new ControllableClock();
   clock.set(NOW);
   const names = new Map([[1, "an"], [2, "Binh"], [3, "chi"]]);
   query = new IdleBoardsQuery({
@@ -57,6 +58,18 @@ beforeEach(() => {
 });
 
 describe("IdleBoardsQuery.list (228 AC-6)", () => {
+  it("ngày theo giờ VN, không theo UTC", () => {
+    board(1, 60);
+    board(2, null);
+    db.raw.prepare("UPDATE tracked_project SET baselined_at = ? WHERE id = ?").run(`${ago(31)}T17:00:00.000Z`, P(2));
+    const idleOf2 = () => query.list().idle.find((b) => b.seq === 2)?.idleDays;
+    expect(idleOf2()).toBe(30);
+    clock.set(`${ago(1)}T16:59:00.000Z`);
+    expect(idleOf2()).toBeUndefined();
+    clock.set(`${ago(1)}T17:00:00.000Z`);
+    expect(idleOf2()).toBe(30);
+  });
+
   it("từ 30 ngày không ai mở thì nêu, lâu nhất trước; board đã gỡ thì không", () => {
     board(1, 29);
     board(2, 34);

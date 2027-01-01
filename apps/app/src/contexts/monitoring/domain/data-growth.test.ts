@@ -32,6 +32,11 @@ describe("growthOf (228 AC-2)", () => {
     expect(growthOf([])).toBeNull();
   });
 
+  it("đo một ngày rồi app tắt lâu: hai ngày đem so quá gần nhau thì chưa nói", () => {
+    expect(growthOf([0, 12, 13, 14, 15, 16].map((i) => ({ day: day(i), bytes: (300 + 2 * i) * MB })))).toBeNull();
+    expect(growthOf([0, 1, 11, 12, 13, 16].map((i) => ({ day: day(i), bytes: (300 + i) * MB })))).toMatchObject({ from: day(1), to: day(13) });
+  });
+
   it("DB nhỏ đi thì số âm, đứng yên thì 0", () => {
     expect(growthOf(days(30, (i) => 100 - i))!.perMonthBytes).toBe(-30 * MB);
     expect(growthOf(days(30, () => 50))!.perMonthBytes).toBe(0);
