@@ -285,6 +285,8 @@ describe("viết chuyện khác từ nháp soạn sẵn (234, AC-14)", () => {
     ["thêm chữ", `${body} Cảm ơn bạn.`],
     ["sửa ở giữa", body.replace("16:20", "16:30")],
     ["bỏ câu cuối", body.slice(0, 80)],
+    ["chỉ giữ khoảng 15% ở đầu", body.slice(0, 16)],
+    ["thay đoạn đầu, giữ đoạn cuối", `Jira hỏng. ${body.slice(-28)}`],
   ])("%s thì vẫn tick", (_name, next) => {
     expect(edit(filled, next).about?.on).toBe(true);
   });
@@ -292,6 +294,14 @@ describe("viết chuyện khác từ nháp soạn sẵn (234, AC-14)", () => {
     let d = filled;
     while (d.body !== "") d = edit(d, d.body.slice(0, -1));
     expect(d.about?.on).toBe(false);
+  });
+  it("xoá dần tới khi chỉ còn khoảng trắng thì cũng bỏ tick", () => {
+    const short = { ...filled, body: "C  " };
+    expect(edit(short, "  ").about?.on).toBe(false);
+  });
+  it("danh sách người nhận vừa tải lại, bỏ bớt người, thì vẫn áp dụng", () => {
+    const pruned = pruneSelected({ ...filled, selected: [...filled.selected, 7] }, new Map([[7, "cu"]]), people);
+    expect(edit(pruned!.draft, "").about?.on).toBe(false);
   });
   it("tick lại rồi viết hay xoá tiếp thì giữ", () => {
     const again = edit(filled, "");
