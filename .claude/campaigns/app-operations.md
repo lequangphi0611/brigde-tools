@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: hết phần `b`, và 228, 018 đã đóng; mục kế là 18 (230f, Claude Code), mục cuối của đợt.
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: đã xong mọi mục (228, 018, 230, 231), chưa merge. Mục kế là 19 (232b, duet), đợt 4.
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -48,7 +48,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
 | 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
 | 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | ✅ (đóng 228 và 018) | 2c3e1c96 |
-| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | đang làm | |
+| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | ✅ (story đóng) | 8ef36627 |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
 | 20 | 232f | Claude Code | chờ (19) | |
@@ -58,9 +58,13 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
+Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Mục 18 làm ở `claude/relaxed-mayer-fk50bu`, **chờ user**: cho đưa về nhánh đợt 3, cập nhật mô tả PR #63, và gom "Có gì mới" của đợt 3. Sau đó duet làm mục 19 ở nhánh mới từ `main` khi PR #63 đã merge. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- 230f: thêm câu ở hộp xác nhận: "Issue chưa ai đọc vẫn có thể bị dọn: chưa đọc không phải lý do để giữ, trừ khi có người tự bấm Đánh dấu chưa đọc." (luật đã duyệt, hộp chưa nói).
+- 230f, từ dùng thử, chưa làm, chờ user chọn: danh sách issue sẽ dọn nằm cuối hộp, cửa sổ thấp phải cuộn mới thấy; issue được giữ chỉ có số, không có tên; danh sách Backlog không đánh dấu issue nào đã dọn; hộp issue đã dọn chưa nói trước là bản dịch cũng mất; Huỷ giảm số ngày thì ô vẫn giữ số vừa gõ; tắt khi chưa dọn gì vẫn nói "Nội dung đã dọn không tự quay lại".
+- 230f, để lại: tiêu đề hộp theo luật lúc mở hộp, admin khác vừa đổi thì có thể sai số cũ (server vẫn chặn xoá nhầm).
+- 230f: câu lỗi "Chưa lưu được" có thể đứng cạnh trạng thái đã lưu khi mất câu trả lời lúc tắt hay tăng ngày (trạng thái hiện đúng).
 - 230f: nâng trần bundle operations 227 → 234 (đo 233,4), phần lớn là câu chữ; CSS 37,9 trên trần 38, rất sát.
 - 230f: khác canvas epic: một hộp vừa xem trước vừa xác nhận; nhập số ngày (14–365) thay ba nút chọn; title trong danh sách mở trang issue của app ở tab mới, không mở GitHub; danh sách chia trang 100 dòng; Tắt thì không hỏi lại.
 - 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).

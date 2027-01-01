@@ -1,6 +1,6 @@
 # 230 — Tự dọn nội dung issue đã đóng
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (luật dọn, issue, nội dung), Translation phía app (bản dịch của nội dung bị dọn)
 - Cần UI: có
@@ -347,7 +347,7 @@ Nút còn lại "Huỷ"; đang gửi "Đang lưu…".
 
 **Cần biết trước**
 - "App dọn ngay, rồi mỗi ngày một lượt cho tới khi bạn tắt."
-- "Issue chưa ai đọc cũng bị dọn. Chỉ giữ khi có người tự bấm Đánh dấu chưa đọc."
+- "Issue chưa ai đọc vẫn có thể bị dọn: chưa đọc không phải lý do để giữ, trừ khi có người tự bấm Đánh dấu chưa đọc."
 - "Cần đọc lại thì mở issue, bấm Tải lại. Bình luận đã bị xoá trên GitHub thì mất hẳn."
 - "Dịch lại thì tốn lượt AI: khi có người tải lại rồi bấm Dịch ngay (key của họ, không có thì key chung), hoặc khi issue được mở lại và app tự dịch (key chung). Đổi quy tắc đóng làm nhiều issue mở lại cùng lúc thì tốn nhất."
 - "File dữ liệu không nhỏ lại ngay, chỗ trống để dành cho dữ liệu mới. Các bản sao lưu đã có vẫn giữ nội dung cũ tới khi bị thay."
@@ -449,3 +449,8 @@ Không.
 | 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 33 test AC-12, AC-13. Orchestrator đọc hết và tự chạy: đỏ cả 33 vì chưa có giao diện. Không khoá lại spec nào khác. GATE 3 tự duyệt theo quyền uỷ |
 | 4 Implement | 2027-01-01 | Agent `implementer`. Khối và hộp ở trang Dữ liệu, hộp issue đã dọn, câu cho `cleanup_failed`. Trần bundle operations 227 → 234. Orchestrator thêm câu "không dọn gì" cho lượt chỉ giữ lại issue |
 | 6 Review | 2027-01-01 | Độc lập: agent `reviewer` — APPROVE `90ff14e8`, không must-fix, 1 should-fix, 7 nit. Không tìm thấy đường nào gửi `previewId` khác danh sách đang hiện. Đã sửa should-fix (mất câu trả lời của `PUT` thì khối vẫn nói "Đang tắt"; đã dựng lại ca này trên app fake sau khi sửa) và 3 nit (câu lỗi cũ còn lại, số gõ tiếp bị xoá, hộp "Không theo dõi" nhắc nút đang ẩn). Để lại: tiêu đề hộp theo luật lúc mở hộp; tải lại xong mà làm mới trang hỏng thì chưa có câu kết quả; kiểu API ở web hẹp hơn server |
+| 5b Dùng thử | 2027-01-01 | `user-tester` hai vai, không ai kẹt. Admin nói đúng sẽ mất gì, của issue nào, còn gì, lấy lại ra sao trước khi bấm bật. Member tìm và đọc lại được issue đã dọn sau 5 thao tác. Đã thêm câu "Issue chưa ai đọc vẫn có thể bị dọn…" vì hộp chưa nói điều này. Còn để user chọn: ghi ở file chiến dịch |
+| 5c Soát màn thật | 2027-01-01 | Designer soát: đạt, không có `phải sửa`, 108 ảnh, 27 state, không tràn ngang. Đã sửa cả 8 `nên sửa`; orchestrator chụp lại 112 ảnh và xem các màn bị đổi, designer không soát lại. Chưa soát: đang lưu, đang tắt, đang tải lại issue |
+| 5 Verify | 2027-01-01 | Chạy từng phần của `pnpm verify`. Trên `e30ed2ff`: e2e đầy đủ 2236 passed, 0 đỏ. Trên `8ef36627`: typecheck, unit 11303 passed 2 skipped, lock (127 file), migrations, bundle đều đạt; e2e 018, 023, 227, 228, 230 là 110 passed |
+| 6b Có gì mới | 2027-01-01 | Có note, 2 mục, agent `whats-new-writer`; test `whats-new-files` xanh |
+| 6 Review vòng 2 | 2027-01-01 | Độc lập: agent `reviewer` soát `90ff14e8..8ef36627` — APPROVE, không must-fix. Đã sửa 1 should-fix (câu về issue chưa đọc nghe như lý do giữ duy nhất) và 1 nit ở docs. Để lại 1 nit: mất câu trả lời khi tắt hay tăng ngày thì "Chưa lưu được" đứng cạnh trạng thái đã lưu |
