@@ -65,8 +65,12 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     await send("PUT", "/api/issues/B/inbox-pin", admin(), { pinned: true });
     const view = await preview();
     const row = { id: "A", repo: "acme/web", number: 1, url: "https://ghes.example/acme/web/issues/1", title: "件名A", titleTranslation: expect.any(String), closedSince: "2026-10-02T03:00:00.000Z", bytes: expect.any(Number), askGitHub: false };
-    expect(view).toEqual({ afterDays: 30, previewId: expect.any(String), issues: [row], bytes: view.issues[0]!.bytes, kept: { pinned: 1, interested: 0, unread: 0, involved: 0, updated: 0, used: 0, translating: 0 } });
+    expect(view).toEqual({ afterDays: 30, previewId: expect.any(String), issues: [row], bytes: view.issues[0]!.bytes, cache: { entries: expect.any(Number), bytes: expect.any(Number) }, kept: { pinned: 1, interested: 0, unread: 0, involved: 0, updated: 0, used: 0, translating: 0 } });
     expect(view.bytes).toBeGreaterThan(Buffer.byteLength("本文コメント"));
+    // 231: mọi bản dịch tới lúc này đều làm hai tháng trước, gồm cả của B (đang Ghim) và C (còn mở).
+    const stored = (await read("/api/admin/data")).kinds.find((k: any) => k.kind === "translation_cache");
+    expect([view.cache.entries, view.cache.bytes, (await preview(365)).cache]).toEqual([5, expect.any(Number), { entries: 0, bytes: 0 }]);
+    expect(stored.bytes).toBeGreaterThan(0);
     expect((await harness("/issue-cleanup")).run).toBeNull();
     expect((await read("/api/issues/A")).contents).toHaveLength(3);
   });
@@ -75,12 +79,12 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     const an = await member("an");
     const contentBefore = (await read("/api/admin/data")).kinds;
     expect(await put({ enabled: true, afterDays: 30 })).toEqual([409, { error: "preview_required" }]);
-    const { previewId, bytes } = await preview();
+    const { previewId, bytes, cache } = await preview();
     expect(await put({ enabled: true, afterDays: 31, previewId })).toEqual([409, { error: "preview_outdated" }]);
     const [status, view] = await put({ enabled: true, afterDays: 30, previewId });
-    expect([status, view]).toMatchObject([200, { rule: { afterDays: 30, enabledAt: "2026-12-01T03:00:00.000Z", enabledBy: "fake-user" }, cleanedIssues: 0 }]);
+    expect([status, view]).toMatchObject([200, { rule: { afterDays: 30, enabledAt: "2026-12-01T03:00:00.000Z", enabledBy: "fake-user", includesCache: true }, cleanedIssues: 0 }]);
     const { run } = await harness("/issue-cleanup");
-    expect(run).toMatchObject({ cleaned: 2, bytes, unconfirmed: 0, githubFailed: null });
+    expect(run).toMatchObject({ cleaned: 2, bytes, cacheEntries: cache.entries, cacheBytes: cache.bytes, unconfirmed: 0, githubFailed: null });
     expect(await read("/api/issue-cleanup")).toMatchObject({ cleanedIssues: 2, lastRun: run });
     const sizeOf = (kinds: any[], kind: string) => kinds.find((k) => k.kind === kind).bytes;
     expect(sizeOf((await read("/api/admin/data")).kinds, "issue_content")).toBeLessThanOrEqual(sizeOf(contentBefore, "issue_content"));
@@ -91,14 +95,14 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     expect(row).toMatchObject({ id: "A", titleSource: "件名A", titleTranslation: { stale: false } });
     expect((await read("/api/issues/C", an)).issue.contentsCleanedAt).toBeNull();
 
-    // Member tải lại: đủ nội dung, bản dịch thì phải bấm Dịch ngay; các đoạn còn trong bộ đệm không gọi AI.
+    // Member tải lại: đủ nội dung, bản dịch thì phải bấm Dịch ngay; bộ đệm cũ đã dọn (231) nên lần này gọi AI.
     expect((await send("POST", "/api/issues/A/load", an, {})).status).toBe(200);
     const loaded = await read("/api/issues/A");
     expect([loaded.issue.contentsCleanedAt, loaded.contents.map((c: any) => [c.kind, c.translation !== null]), loaded.translateNow.count]).toEqual([null, [["title", true], ["body", false], ["comment", false]], 2]);
     const calls = (await read("/__test__/translator/engine-calls")).calls.length;
     await send("POST", "/api/issues/A/translate-now", admin(), {});
     await harness("/translate");
-    expect([(await read("/api/issues/A")).contents.every((c: any) => c.translation), (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([true, calls]);
+    expect([(await read("/api/issues/A")).contents.every((c: any) => c.translation), (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([true, calls + 1]);
 
     // B mở lại: app tự lấy lại và dịch bù, không ai bị báo.
     const unread = async () => (await read("/api/unread", an)).count;
@@ -118,6 +122,25 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     expect(await unread()).toBe(before + 1);
 
     expect(await put({ enabled: false })).toMatchObject([200, { rule: null, lastRun: run }]);
+  });
+
+  it("231 AC-6 issue đã dọn, tải lại, dịch lại rồi mới mở lại: bộ đệm cũ đã mất mà vẫn không trả tiền AI lần nữa cho chữ đang có bản dịch đúng", async () => {
+    await put({ enabled: true, afterDays: 30, previewId: (await preview()).previewId });
+    await harness("/issue-cleanup");
+    await send("POST", "/api/issues/A/load", admin(), {});
+    await send("POST", "/api/issues/A/translate-now", admin(), {});
+    await harness("/translate");
+    await send("PUT", "/api/issues/A/inbox-pin", admin(), { pinned: true }); // giữ nội dung qua lượt dọn sau
+    const ready = (await read("/api/issues/A")).contents;
+    at("2027-01-15T03:00:00Z");
+    await harness("/poll");
+    expect((await harness("/issue-cleanup")).run).toMatchObject({ cleaned: 0, cacheEntries: 2 }); // body và comment của A, vừa đủ 30 ngày
+    const calls = (await read("/__test__/translator/engine-calls")).calls.length;
+    await harness("/github/issues", [issue("A", 1, "2027-01-15T02:00:00Z")]);
+    await harness("/poll");
+    await harness("/translate");
+    const a = await read("/api/issues/A");
+    expect([a.issue.closed, a.contents, (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([false, ready, calls]);
   });
 
   it("AC-5 người được nhắc tên mà GitHub đang lỗi nên không tra lại được login: issue vẫn được giữ", async () => {

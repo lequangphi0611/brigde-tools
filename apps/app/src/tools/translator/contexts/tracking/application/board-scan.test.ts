@@ -8,6 +8,7 @@ import { ControllableClock } from "../../../../../shared/testing/controllable-cl
 import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
 import { FakeGitHub, type SeedBoardIssue } from "../../../test-harness/fakes.ts";
 import { EnqueueOnContentChanged } from "../../translation/application/enqueue-on-content-changed.ts";
+import { TrackingIssueContentReader } from "../../translation/infrastructure/tracking-issue-content-reader.ts";
 import { HoldJobsOnBoardScan } from "../../translation/application/hold-jobs-on-board-scan.ts";
 import { SqliteTranslationJobRepository } from "../../translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
@@ -60,7 +61,7 @@ beforeEach(async () => {
   const unitOfWork = new SqliteUnitOfWork(db);
   const bus = new InProcessEventBus();
   for (const type of ["ContentChanged", "IssueDiscovered", "IssueAssigneesChanged", "BoardScanPaused", "PausedIssuesReleased"] as const) bus.subscribe(type, (e) => void events.push(e));
-  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(repo)).handle);
   const hold = new HoldJobsOnBoardScan(jobs);
   bus.subscribe("BoardScanPaused", hold.paused);
   bus.subscribe("PausedIssuesReleased", hold.released);

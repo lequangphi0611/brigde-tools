@@ -1,18 +1,19 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { CachedTranslations, CachedTranslationsSize } from "../contexts/tracking/application/cached-translations.port.ts";
 import type { CleanupRun, ContentCleanupStore } from "../contexts/tracking/application/content-cleanup-store.port.ts";
 import { cleanupPreviewId, type FindCleanableIssues } from "../contexts/tracking/application/find-cleanable-issues.ts";
 import type { IssueTranslations } from "../contexts/tracking/application/issue-translations.port.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { CLEANUP_DAYS, type CleanupHold } from "../contexts/tracking/domain/content-cleanup.ts";
+import { cacheCutoff, CLEANUP_DAYS, type CleanupHold } from "../contexts/tracking/domain/content-cleanup.ts";
 import { titleContentId } from "../contexts/tracking/domain/content.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { AccountNames } from "../shared/ports/account-names.port.ts";
 
 /** Việc dọn nội dung issue đã đóng đang đặt thế nào (230). */
 export interface ContentCleanupView {
-  /** `null` = tắt. `enabledBy`: tên admin, `null` khi tài khoản không còn. */
-  readonly rule: { readonly afterDays: number; readonly enabledAt: string; readonly enabledBy: string | null } | null;
+  /** `null` = tắt. `enabledBy`: tên admin, `null` khi tài khoản không còn. `includesCache: false`: bật trước 231, bộ đệm chưa được dọn tới khi xem trước lại. */
+  readonly rule: { readonly afterDays: number; readonly enabledAt: string; readonly enabledBy: string | null; readonly includesCache: boolean } | null;
   readonly days: { readonly min: number; readonly max: number; readonly suggested: number };
   readonly running: boolean;
   /** Số issue hiện chỉ còn title vì đã dọn. */
@@ -42,6 +43,8 @@ export interface CleanupPreview {
   /** Đủ mọi issue, đóng lâu nhất trước. */
   readonly issues: readonly CleanupPreviewIssue[];
   readonly bytes: number;
+  /** (231) Bản dịch cũ trong bộ đệm cũng sẽ xoá; không nằm trong `bytes`. Không có danh sách: bộ đệm không biết đoạn nào của issue nào. */
+  readonly cache: CachedTranslationsSize;
   readonly kept: Readonly<Record<CleanupHold, number>>;
 }
 
@@ -53,6 +56,7 @@ export class ContentCleanupQuery {
       readonly jobs: TranslationJobRepository;
       readonly translations: IssueTranslations;
       readonly finder: FindCleanableIssues;
+      readonly cache: Pick<CachedTranslations, "sizeOfOlder">;
       readonly store: ContentCleanupStore;
       readonly isRunning: () => boolean;
       readonly accountNames: AccountNames;
@@ -76,9 +80,11 @@ export class ContentCleanupQuery {
   }
 
   preview(afterDays: number): CleanupPreview {
-    const { tracking, jobs, translations, finder, unitOfWork, clock } = this.deps;
+    const { tracking, jobs, translations, finder, cache, unitOfWork, clock } = this.deps;
     return unitOfWork.run(() => {
-      const found = finder.find(afterDays, clock.now());
+      const now = clock.now();
+      const found = finder.find(afterDays, now);
+      const cached = cache.sizeOfOlder(cacheCutoff(afterDays, now));
       const ids = found.issues.map((i) => i.issue.id);
       const titleIds = ids.map(titleContentId);
       const contentBytes = tracking.cleanableBytesOf(ids);
@@ -97,7 +103,7 @@ export class ContentCleanupQuery {
         bytes: (contentBytes.get(issue.id) ?? 0) + (translationBytes.get(issue.id) ?? 0),
         askGitHub,
       }));
-      return { afterDays, previewId: cleanupPreviewId(afterDays, found.issues), issues, bytes: issues.reduce((sum, i) => sum + i.bytes, 0), kept: found.kept };
+      return { afterDays, previewId: cleanupPreviewId(afterDays, found.issues, cached), issues, bytes: issues.reduce((sum, i) => sum + i.bytes, 0), cache: cached, kept: found.kept };
     });
   }
 }

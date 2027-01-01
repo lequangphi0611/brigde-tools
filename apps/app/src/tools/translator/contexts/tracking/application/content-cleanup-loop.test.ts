@@ -5,8 +5,8 @@ import { formatCleanupLine, formatCleanupRuleLine } from "./content-cleanup-line
 import { CLEANUP_CHECK_MS, CLEANUP_FIRST_CHECK_MS, ContentCleanupLoop } from "./content-cleanup-loop.ts";
 import type { CleanupRun } from "./content-cleanup-store.port.ts";
 
-const RUN: CleanupRun = { startedAt: "2026-12-01T03:00:00.000Z", finishedAt: "2026-12-01T03:00:01.500Z", cleaned: 12, bytes: 3400, unconfirmed: 2, githubFailed: null };
-const RULE = { afterDays: 30, enabledAt: "2026-12-01T00:00:00.000Z", enabledBy: 7 };
+const RUN: CleanupRun = { startedAt: "2026-12-01T03:00:00.000Z", finishedAt: "2026-12-01T03:00:01.500Z", cleaned: 12, bytes: 3400, cacheEntries: 5, cacheBytes: 600, unconfirmed: 2, githubFailed: null };
+const RULE = { afterDays: 30, enabledAt: "2026-12-01T00:00:00.000Z", enabledBy: 7, includesCache: true };
 
 describe("ContentCleanupLoop (230 AC-10)", () => {
   let clock: ControllableClock;
@@ -43,7 +43,7 @@ describe("ContentCleanupLoop (230 AC-10)", () => {
     loop.start();
     expect([runs, timers.map((t) => t.ms)]).toEqual([0, [CLEANUP_FIRST_CHECK_MS]]);
     await tick();
-    expect([runs, lines, timers.map((t) => t.ms)]).toEqual([1, ["[cleanup] OK cleaned=12 bytes=3400 unconfirmed=2 ms=0"], [CLEANUP_CHECK_MS]]);
+    expect([runs, lines, timers.map((t) => t.ms)]).toEqual([1, ["[cleanup] OK cleaned=12 bytes=3400 cache=5 cacheBytes=600 unconfirmed=2 ms=0"], [CLEANUP_CHECK_MS]]);
     clock.set("2026-12-01T16:59:00Z"); // vẫn ngày 1 giờ VN
     await tick();
     expect(runs).toBe(1);
@@ -61,7 +61,7 @@ describe("ContentCleanupLoop (230 AC-10)", () => {
     const ok = result;
     result = async () => (last = { ...RUN, githubFailed: "network" });
     await tick();
-    expect([lines, errors]).toEqual([["[cleanup] PARTIAL cleaned=12 bytes=3400 unconfirmed=2 github=network ms=1500"], [{ kind: "external", tool: "translator", code: "github_failed", detail: "network", source: "cleanup", userId: null }]]);
+    expect([lines, errors]).toEqual([["[cleanup] PARTIAL cleaned=12 bytes=3400 cache=5 cacheBytes=600 unconfirmed=2 github=network ms=1500"], [{ kind: "external", tool: "translator", code: "github_failed", detail: "network", source: "cleanup", userId: null }]]);
     result = ok;
     await tick();
     expect(runs).toBe(2);
@@ -85,8 +85,9 @@ describe("ContentCleanupLoop (230 AC-10)", () => {
   });
 
   it("dòng log chỉ có số và mã", () => {
-    expect(formatCleanupLine(RUN)).toBe("[cleanup] OK cleaned=12 bytes=3400 unconfirmed=2 ms=1500");
-    expect(formatCleanupRuleLine({ kind: "ok", rule: RULE, changed: true }, 7)).toBe("[cleanup] RULE on days=30 by=7");
+    expect(formatCleanupLine(RUN)).toBe("[cleanup] OK cleaned=12 bytes=3400 cache=5 cacheBytes=600 unconfirmed=2 ms=1500");
+    expect(formatCleanupRuleLine({ kind: "ok", rule: RULE, changed: true }, 7)).toBe("[cleanup] RULE on days=30 cache=on by=7");
+    expect(formatCleanupRuleLine({ kind: "ok", rule: { ...RULE, includesCache: false }, changed: true }, 7)).toBe("[cleanup] RULE on days=30 cache=off by=7");
     expect(formatCleanupRuleLine({ kind: "ok", rule: null, changed: true }, 7)).toBe("[cleanup] RULE off by=7");
     expect([formatCleanupRuleLine({ kind: "ok", rule: RULE, changed: false }, 7), formatCleanupRuleLine({ kind: "preview_required" }, 7)]).toEqual([null, null]);
   });

@@ -213,7 +213,7 @@ read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (AD
 
 ### `tools/<tool>/http/<tool>-api.ts`
 
-register\<Tool>Api(api, deps, viewerOf, projectScopeOf) + \<Tool>ApiDeps: route /api/* của tool (zod schema ở đây); (018) `PUT /api/projects/:seq/scan { paused }` (`admin`, `write`): hợp đồng đầy đủ ở spec 018; (230) `content-cleanup-api.ts` ba route `/api/issue-cleanup` (chỉ admin): hợp đồng ở spec 230
+register\<Tool>Api(api, deps, viewerOf, projectScopeOf) + \<Tool>ApiDeps: route /api/* của tool (zod schema ở đây); (018) `PUT /api/projects/:seq/scan { paused }` (`admin`, `write`): hợp đồng đầy đủ ở spec 018; (230) `content-cleanup-api.ts` ba route `/api/issue-cleanup` (chỉ admin, gồm cả bộ đệm của 231): hợp đồng ở spec 230
 
 ### `tools/<tool>/shared/{ports,events}/`
 

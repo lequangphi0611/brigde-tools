@@ -1,3 +1,4 @@
+import type { TranslationCacheKey } from "@app/core-translate";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DomainEvent } from "../../../../../shared/events/domain-event.ts";
 import { InProcessEventBus } from "../../../../../shared/infrastructure/events/in-process-event-bus.ts";
@@ -6,16 +7,19 @@ import type { Database } from "../../../../../shared/infrastructure/sqlite/open-
 import { SqliteSettingStore } from "../../../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
+import { cacheCutoff } from "../domain/content-cleanup.ts";
 import { hasCleanedContents } from "../domain/issue.ts";
 import { GitHubFailure, type GitHubCommentSnapshot, type GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
 import { FakeGitHub, type SeedBoardIssue } from "../../../test-harness/fakes.ts";
 import { DropTranslationsOnContentsCleaned } from "../../translation/application/drop-translations-on-contents-cleaned.ts";
 import { EnqueueOnContentChanged } from "../../translation/application/enqueue-on-content-changed.ts";
+import { SqliteTranslationCache } from "../../translation/infrastructure/sqlite-translation-cache.ts";
+import { TrackingIssueContentReader } from "../../translation/infrastructure/tracking-issue-content-reader.ts";
 import { SqliteTranslationJobRepository } from "../../translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SettingContentCleanupStore } from "../infrastructure/setting-content-cleanup-store.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
-import { CleanIssueContents, CLEANUP_ASK_BATCH, CLEANUP_BATCH } from "./clean-issue-contents.ts";
+import { CleanIssueContents, CLEANUP_ASK_BATCH, CLEANUP_BATCH, CLEANUP_CACHE_BATCH } from "./clean-issue-contents.ts";
 import { cleanupPreviewId, FindCleanableIssues } from "./find-cleanable-issues.ts";
 import { LoadIssueOnDemand } from "./load-issue-on-demand.ts";
 import { PollCycle } from "./poll-cycle.ts";
@@ -39,6 +43,7 @@ const NO_ONE_KEPT = { pinned: 0, interested: 0, unread: 0, involved: 0, updated:
 let db: Database;
 let repo: SqliteTrackingRepository;
 let jobs: SqliteTranslationJobRepository;
+let cache: SqliteTranslationCache;
 let store: SettingContentCleanupStore;
 let github: FakeGitHub;
 let clock: ControllableClock;
@@ -62,7 +67,9 @@ const board = (n: number, ...issues: SeedBoardIssue[]) => github.seedBoard({ own
 const poll = async () => (await round.run()).projects.map((p) => p.report.status);
 const preview = (days = 30) => finder.find(days, clock.now());
 const cleanable = (days = 30) => preview(days).issues.map((i) => `${i.issue.id}${i.askGitHub ? "?" : ""}`).sort();
-const enable = (days = 30) => expect(set.enable(days, cleanupPreviewId(days, preview(days).issues), 7)).toMatchObject({ kind: "ok" });
+/** Dấu của lần xem trước ngay lúc này, gồm cả bộ đệm. */
+const seenNow = (days = 30) => cleanupPreviewId(days, preview(days).issues, cache.sizeOfOlder(cacheCutoff(days, clock.now())));
+const enable = (days = 30) => expect(set.enable(days, seenNow(days), 7)).toMatchObject({ kind: "ok" });
 const contentsOf = (id: string) => repo.listContents(id).map((c) => c.id);
 const translationsOf = (id: string) => jobs.listTranslationsForIssue(id).map((t) => t.contentId);
 const take = () => events.splice(0).map((e) => (e.type === "ContentChanged" ? `${e.issueId} ${e.reason} ${e.contentIds.join(",")}` : e.type));
@@ -99,6 +106,7 @@ beforeEach(async () => {
   store = new SettingContentCleanupStore(new SqliteSettingStore(db));
   github = new FakeGitHub();
   clock = new ControllableClock();
+  cache = new SqliteTranslationCache(db, clock);
   events = [];
   logins = {};
   asked = [];
@@ -106,7 +114,7 @@ beforeEach(async () => {
   unitOfWork = new SqliteUnitOfWork(db);
   bus = new InProcessEventBus();
   for (const type of ["ContentChanged", "IssueDiscovered", "IssueContentsCleaned"] as const) bus.subscribe(type, (e) => void events.push(e));
-  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(repo)).handle);
   bus.subscribe("IssueContentsCleaned", new DropTranslationsOnContentsCleaned(jobs).handle);
   const states = github.fetchIssueStates.bind(github);
   github.fetchIssueStates = async (ids) => {
@@ -115,8 +123,8 @@ beforeEach(async () => {
   };
   const translations = { busyIssues: jobs.busyIssues.bind(jobs), bytesOf: jobs.translationBytesOf.bind(jobs) };
   finder = new FindCleanableIssues({ repository: repo, translations, owners: { possibleViewersOf: (keys) => keys.flatMap((k) => logins[k] ?? []) } });
-  cleanup = new CleanIssueContents({ finder, store, repository: repo, translations, github, unitOfWork, publisher: bus, clock, yieldTurn: async () => betweenBatches() });
-  set = new SetContentCleanup({ finder, store, unitOfWork, clock });
+  cleanup = new CleanIssueContents({ finder, store, repository: repo, translations, cache, github, unitOfWork, publisher: bus, clock, yieldTurn: async () => betweenBatches() });
+  set = new SetContentCleanup({ finder, cache, store, unitOfWork, clock });
   onDemand = new LoadIssueOnDemand({ github, repository: repo, unitOfWork, publisher: bus, clock, host: "x" });
   round = new PollRound({
     projects: new SqliteConfiguredProjects(repo), clock,
@@ -173,13 +181,13 @@ describe("bật, chỉnh, tắt (AC-3)", () => {
     await closedLongAgo("A");
     expect(set.enable(30, null, 7)).toEqual({ kind: "preview_required" });
     expect(set.enable(30, "x", 7)).toEqual({ kind: "preview_outdated" });
-    const seen = cleanupPreviewId(30, preview().issues);
+    const seen = seenNow();
     expect(set.enable(20, seen, 7)).toEqual({ kind: "preview_outdated" });
     repo.saveInboxPin("user:1", "A", day(40));
     expect(set.enable(30, seen, 7)).toEqual({ kind: "preview_outdated" });
     expect(store.rule()).toBeNull();
     repo.deleteInboxPin("user:1", "A");
-    expect(set.enable(30, seen, 7)).toEqual({ kind: "ok", rule: { afterDays: 30, enabledAt: day(40), enabledBy: 7 }, changed: true });
+    expect(set.enable(30, seen, 7)).toEqual({ kind: "ok", rule: { afterDays: 30, enabledAt: day(40), enabledBy: 7, includesCache: true }, changed: true });
     expect(contentsOf("A")).toHaveLength(3); // bật không tự xoá
   });
 
@@ -207,7 +215,7 @@ describe("dọn gì, giữ gì (AC-2, AC-4)", () => {
     expect(seedOtherTables()).toEqual(expect.arrayContaining(["todo_task", "worklog_logged_entry", "logging_rule_set_version", "catchup_memo", "translation", "user_account"]));
     const rest = everythingElse();
     enable();
-    expect(await cleanup.run()).toEqual({ startedAt: day(40), finishedAt: day(40), cleaned: 2, bytes: 2 * (text + translated), unconfirmed: 0, githubFailed: null });
+    expect(await cleanup.run()).toEqual({ startedAt: day(40), finishedAt: day(40), cleaned: 2, bytes: 2 * (text + translated), cacheEntries: 0, cacheBytes: 0, unconfirmed: 0, githubFailed: null });
     for (const id of ["A", "B"]) expect([contentsOf(id), translationsOf(id), repo.getIssue(id)]).toMatchObject([[`title:${id}`], [`title:${id}`], { contentsLoaded: true, contentsCleanedAt: day(40), closedSince: day(2) }]);
     expect(everythingElse()).toEqual(rest);
     expect([take(), asked, store.lastRun()]).toMatchObject([["IssueContentsCleaned"], [], { cleaned: 2 }]);
@@ -670,5 +678,124 @@ describe("mở lại issue đã dọn (AC-9)", () => {
     board(1, issue("A", 50, { state: "CLOSED", comments: [cm("Ac", 1), cm("moi", 50)] }));
     await poll();
     expect([take(), contentsOf("A")]).toEqual([[], ["title:A"]]);
+  });
+});
+
+describe("bộ đệm bản dịch (231)", () => {
+  const keyOf = (source: string, over: Partial<TranslationCacheKey> = {}): TranslationCacheKey => ({ sourceHash: source, direction: "ja-vi", glossaryVersion: "g", promptVersion: "p", configuredModel: "", ...over });
+  /** Dịch (và lưu vào bộ đệm) các đoạn vào ngày `n`; mỗi đoạn 4 byte chữ. */
+  const translatedOn = async (n: number, ...sources: string[]) => {
+    const now = clock.now().toISOString();
+    at(n);
+    await cache.store(sources.map((s) => ({ key: keyOf(s), value: { text: "dich", model: "m" } })));
+    clock.set(now);
+  };
+  const cached = () => (db.raw.prepare("SELECT DISTINCT source_hash h FROM translation ORDER BY h").all() as Array<{ h: string }>).map((r) => r.h);
+  const many = Array.from({ length: CLEANUP_CACHE_BATCH + 3 }, (_, i) => `s${String(i).padStart(4, "0")}`);
+  /** Luật lưu từ bản chưa có phần bộ đệm. */
+  const ruleFrom230 = () => new SqliteSettingStore(db).set("tracking.contentCleanup", JSON.stringify({ afterDays: 30, enabledAt: day(39), enabledBy: 7 }));
+
+  beforeEach(() => at(40));
+
+  it("AC-1 chưa bật thì không xoá đoạn nào, kể cả khi đã xem trước", async () => {
+    await translatedOn(1, "cu");
+    expect(cache.sizeOfOlder(cacheCutoff(30, clock.now()))).toEqual({ entries: 1, bytes: 4 });
+    expect([await cleanup.run(), cached()]).toEqual([null, ["cu"]]);
+  });
+
+  it("AC-3 xoá đoạn dịch từ trước số ngày đó, giữ đoạn mới hơn; mọi bảng khác không đổi một hàng", async () => {
+    await closedLongAgo("A");
+    repo.saveInboxPin("user:1", "A", day(3));
+    await translatedOn(1, "cu", "cu-dich-lai");
+    await cache.store([{ key: keyOf("cu", { configuredModel: "sonnet" }), value: { text: "moi", model: "m" } }]);
+    await translatedOn(20, "moi", "cu-dich-lai");
+    seedOtherTables();
+    const rest = { ...everythingElse(), translation: null };
+    const contents = [contentsOf("A"), jobs.listTranslationsForIssue("A")];
+    enable();
+    expect(await cleanup.run()).toMatchObject({ cleaned: 0, bytes: 0, cacheEntries: 1, cacheBytes: 4 });
+    expect(cached()).toEqual(["cu", "cu-dich-lai", "moi", "x"]); // "cu" còn bản của model khác, vừa dịch hôm nay
+    expect([(await cache.lookup([keyOf("cu")])).size, { ...everythingElse(), translation: null }, contentsOf("A"), jobs.listTranslationsForIssue("A")]).toEqual([0, rest, ...contents]);
+    expect(store.lastRun()).toMatchObject({ cacheEntries: 1, cacheBytes: 4 });
+  });
+
+  it("AC-3 tính theo ngày giờ VN: danh sách đứng yên cả ngày, và không đoạn nào bị xoá trước khi đủ số ngày", async () => {
+    clock.set("2026-10-10T16:59:59Z"); // 23:59:59 ngày 10 giờ VN
+    await cache.store([{ key: keyOf("dem-10"), value: { text: "dich", model: null } }]);
+    clock.set("2026-10-10T17:00:00Z"); // 0 giờ ngày 11
+    await cache.store([{ key: keyOf("sang-11"), value: { text: "dich", model: null } }]);
+    const sizeAt = (iso: string) => cache.sizeOfOlder(cacheCutoff(30, new Date(iso))).entries;
+    expect(["2026-11-09T16:59:59Z", "2026-11-09T17:00:00Z", "2026-11-10T16:59:59Z", "2026-11-10T17:00:00Z"].map(sizeAt)).toEqual([0, 1, 1, 2]);
+  });
+
+  it("AC-2 dấu xác nhận gồm cả bộ đệm: thêm một đoạn tới hạn thì phải xem lại", async () => {
+    await translatedOn(1, "cu");
+    const seen = seenNow();
+    await translatedOn(2, "cu-2");
+    expect(set.enable(30, seen, 7)).toEqual({ kind: "preview_outdated" });
+    await translatedOn(39, "moi");
+    expect(set.enable(30, seenNow(), 7)).toMatchObject({ kind: "ok", rule: { includesCache: true } });
+    expect(cached()).toHaveLength(3); // bật không tự xoá
+  });
+
+  it("AC-4 bật từ trước khi có phần này: issue vẫn dọn, bộ đệm thì chưa, tới khi admin xem trước lại", async () => {
+    await closedLongAgo("A");
+    await translatedOn(1, "cu");
+    ruleFrom230();
+    expect(await cleanup.run()).toMatchObject({ cleaned: 1, cacheEntries: 0 });
+    // Bấm lại cùng số ngày hay nâng số ngày mà không xem trước thì vẫn chưa.
+    expect(set.enable(30, null, 8)).toMatchObject({ rule: { includesCache: false }, changed: false });
+    expect(set.enable(35, null, 8)).toMatchObject({ rule: { includesCache: false }, changed: true });
+    expect([(await cleanup.run())?.cacheEntries, cached()]).toEqual([0, ["cu"]]);
+    expect(set.enable(35, "x", 8)).toEqual({ kind: "preview_outdated" });
+    expect(set.enable(35, seenNow(35), 8)).toMatchObject({ rule: { afterDays: 35, includesCache: true }, changed: true });
+    expect([(await cleanup.run())?.cacheEntries, cached()]).toEqual([1, []]);
+    // Đã xem rồi thì nâng tiếp không mất phần này.
+    expect(set.enable(60, null, 8)).toMatchObject({ rule: { includesCache: true } });
+  });
+
+  it("lượt dọn lưu từ bản trước không có số của bộ đệm thì đọc là 0", () => {
+    new SqliteSettingStore(db).set("tracking.contentCleanupRun", JSON.stringify({ startedAt: day(1), finishedAt: day(1), cleaned: 2, bytes: 3, unconfirmed: 0, githubFailed: null }));
+    expect(store.lastRun()).toEqual({ startedAt: day(1), finishedAt: day(1), cleaned: 2, bytes: 3, cacheEntries: 0, cacheBytes: 0, unconfirmed: 0, githubFailed: null });
+  });
+
+  it("AC-5 xoá theo lô; tắt giữa chừng thì phần còn lại được giữ", async () => {
+    await translatedOn(1, ...many);
+    enable();
+    betweenBatches = () => void set.disable();
+    expect(await cleanup.run()).toMatchObject({ cacheEntries: CLEANUP_CACHE_BATCH });
+    expect(cached()).toHaveLength(3);
+    betweenBatches = () => {};
+    enable();
+    expect([await cleanup.run(), cached()]).toMatchObject([{ cacheEntries: 3 }, []]);
+  });
+
+  it("AC-5 nâng số ngày giữa chừng thì lô sau theo số mới; đoạn vừa được dịch lại thì giữ; app tắt thì dừng", async () => {
+    await translatedOn(5, ...many);
+    enable();
+    betweenBatches = () => void set.enable(60, null, 7);
+    expect([await cleanup.run(), cached().length]).toMatchObject([{ cacheEntries: CLEANUP_CACHE_BATCH }, 3]);
+
+    betweenBatches = () => {};
+    set.disable();
+    await translatedOn(5, ...many);
+    enable();
+    betweenBatches = () => void db.raw.prepare("UPDATE translation SET created_at = ?").run(day(40));
+    expect([await cleanup.run(), cached().length]).toMatchObject([{ cacheEntries: CLEANUP_CACHE_BATCH }, 3]);
+
+    await translatedOn(5, ...many);
+    betweenBatches = () => cleanup.stop();
+    expect([await cleanup.run(), cached().length]).toEqual([null, 3]);
+  });
+
+  it("AC-5 GitHub không trả lời thì bộ đệm vẫn được dọn", async () => {
+    await closedLongAgo("A");
+    at(41);
+    board(1, issue("A", 2, { state: "CLOSED", onBoard: false }));
+    await poll();
+    await translatedOn(1, "cu");
+    github.failNext(1, "network");
+    enable();
+    expect([await cleanup.run(), cached()]).toMatchObject([{ cleaned: 0, cacheEntries: 1, githubFailed: "network" }, []]);
   });
 });

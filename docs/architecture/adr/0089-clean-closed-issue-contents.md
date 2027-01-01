@@ -32,10 +32,26 @@ Body, comment và bản dịch là phần lớn `app.db`, và chưa bao giờ đ
 - Comment đã bị xoá trên GitHub, hay issue app mất quyền đọc, thì không lấy lại được.
 - Vì sao một issue liên quan tới tôi (được nhắc tên, đã comment) nằm trong comment. Người đang Quan tâm vì lý do đó thì issue được giữ; ai khớp GitHub login **sau** khi dọn thì không thấy issue ở Liên quan.
 - Issue chỉ đóng theo cột Done, GitHub vẫn mở, đã rời board thì không bao giờ được dọn, và ngày nào cũng bị hỏi lại.
-- Đổi quy tắc đóng của board làm nhiều issue mở ra cùng lúc thì issue nào đã dọn sẽ được lấy lại và dịch bù, app trả. Còn bộ đệm thì gần như không tốn.
+- Đổi quy tắc đóng của board làm nhiều issue mở ra cùng lúc thì issue nào đã dọn sẽ được lấy lại và dịch bù, app trả. Còn bộ đệm thì gần như không tốn; từ 231 thì bộ đệm của các issue đó thường đã mất, nên tốn một lần dịch cho mỗi issue.
 - Ai đọc `content` phải chấp nhận issue `contents_loaded = 1` mà chỉ có title.
 - Ai thêm một cách người dùng "còn cần" một issue (vd một loại đánh dấu mới) phải thêm vào `cleanupHold`.
 
 ## Khi nào phải đổi
 - Lý do `involved` giữ lại quá nhiều issue nên dọn không bõ: thu hẹp lại, ví dụ chỉ tính người còn mở issue gần đây.
-- 231 dọn bộ đệm: xem trước và dấu xác nhận phải gồm cả bộ đệm, vì lúc đó Tải lại và mở lại bắt đầu tốn tiền AI.
+- (231, bên dưới) Tải lại hay mở lại issue đã dọn nhiều tới mức tiền dịch lại đáng kể: giữ bộ đệm thêm một khoảng sau khi dọn issue.
+
+## Bổ sung 231: dọn bộ đệm bản dịch (2027-01-01)
+Spec: `docs/features/231-clean-translation-cache/spec.md`. Cùng công tắc, cùng số ngày, cùng lượt dọn.
+
+1. **Cũ là cũ theo lần dịch** (`translation.created_at`), không phải theo lần dùng hay theo issue. Worker gửi mỗi nội dung thành một đoạn và lưu kết quả vào `content_translation`, nên đoạn của nội dung đang có bản dịch chỉ là bản sao: xoá đi không mất gì.
+2. **Mốc là đầu ngày giờ VN** (`cacheCutoff`). Lấy đúng giờ phút thì cứ vài phút lại có đoạn tới hạn, và dấu xác nhận vừa xem đã hết đúng.
+3. **Dấu xác nhận gồm số đoạn và số byte,** không băm từng khoá: đó đúng là những gì admin thấy, vì bộ đệm không biết đoạn nào của issue nào.
+4. **`CleanupRule.includesCache`** ghi lại admin đã xem phần này chưa. Luật cũ không có trường này thì là `false`: dọn issue tiếp, không đụng bộ đệm.
+5. **Dịch bù bỏ qua nội dung đang có bản dịch đúng** (cùng `sourceHash`), lọc ở `EnqueueOnContentChanged`. Trước đây dịch lại là miễn phí nhờ bộ đệm.
+6. Tracking giữ luật và nhịp dọn, hỏi qua port `CachedTranslations`; chỉ adapter của Translation chạm bảng `translation`.
+
+**Đã loại**
+- **Ghi lần dùng cuối:** mỗi lần tra bộ đệm thành một lần ghi, cần migration, mà kết quả vừa dùng lại thì đã nằm ở `content_translation`.
+- **Chỉ xoá đoạn không khớp nội dung nào còn trong app:** giữ lại đúng phần sao trùng, phải nối bảng của hai context, và vẫn không giúp issue đã dọn, vì bản gốc của nó không còn để so.
+- **Giữ bộ đệm thêm một khoảng sau khi dọn issue:** Tải lại và mở lại rẻ hơn, nhưng phải nhớ đoạn nào của issue nào, và chỗ trống tới chậm hơn. Mở lại sau khi đóng hơn 30 ngày mà không ai còn cần thì hiếm.
+- **Chỉ mục trên `created_at`:** quét cả bảng một lần mỗi ngày là đủ nhanh, chỉ mục thì làm bộ đệm to thêm.

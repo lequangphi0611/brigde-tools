@@ -3,7 +3,7 @@ import type { TranslationJobRepository } from "./translation-job-repository.port
 
 /**
  * Handler của `IssueContentsCleaned` (230, ADR-0089): xoá bản dịch của nội dung vừa dọn, trừ title, và job dịch hỏng còn sót vì nội dung của nó không còn.
- * Bộ đệm bản dịch không đụng (231). Đồng bộ, trong transaction của Tracking; ném thì cả lô được hoàn lại.
+ * Bộ đệm bản dịch không đụng: nó dọn theo tuổi, riêng (231). Đồng bộ, trong transaction của Tracking; ném thì cả lô được hoàn lại.
  */
 export class DropTranslationsOnContentsCleaned {
   constructor(private readonly jobs: TranslationJobRepository) {}

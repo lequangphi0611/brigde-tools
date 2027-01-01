@@ -1,3 +1,4 @@
+import { addVnDays, vnDateOf, vnDayBounds } from "../../../../../shared/vn-date.ts";
 import { hasCleanedContents, type StoredIssue } from "./issue.ts";
 
 /** Số ngày đóng trước khi dọn (230, epic app-operations mục 4): khoảng admin chỉnh được và số gợi ý. */
@@ -11,6 +12,8 @@ export interface CleanupRule {
   readonly enabledAt: string;
   /** `userId` của admin đặt luật (mờ với Tracking). */
   readonly enabledBy: number;
+  /** (231) Admin đã xem trước cả bộ đệm bản dịch. `false` (luật bật trước 231): chỉ dọn issue, chưa đụng bộ đệm. */
+  readonly includesCache: boolean;
 }
 
 /** Board quét được trong khoảng này thì app biết chắc issue trên đó còn đóng hay không. */
@@ -19,6 +22,12 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /** Mốc: việc gì xảy ra sau lúc này thì còn quá mới để dọn. */
 export const cleanupCutoff = (afterDays: number, now: Date): number => now.getTime() - afterDays * DAY_MS;
+
+/**
+ * (231) Bản dịch trong bộ đệm làm trước mốc này (ISO UTC) là cũ. Lấy đầu ngày giờ VN để danh sách đứng yên cả ngày: lấy theo giờ phút thì giữa lúc admin xem
+ * và lúc bấm xác nhận đã có thêm đoạn tới hạn, và lần nào cũng phải xem lại.
+ */
+export const cacheCutoff = (afterDays: number, now: Date): string => vnDayBounds(addVnDays(vnDateOf(now), -afterDays)).start.toISOString();
 
 export const isFreshScan = (lastPolledAt: string | null, now: Date): boolean => lastPolledAt !== null && now.getTime() - Date.parse(lastPolledAt) <= FRESH_SCAN_MS;
 

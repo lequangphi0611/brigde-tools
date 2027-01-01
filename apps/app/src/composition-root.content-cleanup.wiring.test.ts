@@ -20,7 +20,7 @@ describe("230 buildDeps: dọn nội dung issue đã đóng", () => {
     expect(buildDeps("fake").contentCleanupLoop).toBeUndefined();
   });
 
-  it("thật: chưa bật thì tới giờ cũng không xoá gì; bật xong thì dọn ngay issue GitHub nói còn đóng, giữ issue GitHub nói đã mở lại", async () => {
+  it("thật: chưa bật thì tới giờ cũng không xoá gì; bật xong thì dọn ngay bộ đệm cũ (231) và issue GitHub nói còn đóng, giữ issue GitHub nói đã mở lại", async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), "cleanup-wiring-"));
     dirs.push(dataDir);
     writeFileSync(path.join(dataDir, "config.json"), "{}");
@@ -41,6 +41,8 @@ describe("230 buildDeps: dọn nội dung issue đã đóng", () => {
         storage.raw.exec(`INSERT INTO issue (id, project_id, gh_updated_at, closed, closed_since, contents_loaded) VALUES ('${id}', 'p', '${OLD}', 1, '${OLD}', 1)`);
         for (const kind of ["title", "body"]) storage.raw.exec(`INSERT INTO content (id, issue_id, kind, text, hash, gh_updated_at) VALUES ('${id}:${kind}', '${id}', '${kind}', 'x', 'h', '${OLD}')`);
       }
+      storage.raw.exec(`INSERT INTO translation (source_hash, direction, glossary_version, prompt_version, configured_model, text, created_at) VALUES ('h', 'ja-vi', 'g', 'p', '', 'dich', '${OLD}')`);
+      const cached = () => storage.raw.prepare("SELECT * FROM translation").all().length;
       const bodies = () => (storage.raw.prepare("SELECT id FROM content WHERE kind <> 'title' ORDER BY id").all() as Array<{ id: string }>).map((r) => r.id);
 
       expect(timers).toEqual([]);
@@ -49,12 +51,13 @@ describe("230 buildDeps: dọn nội dung issue đã đóng", () => {
       timers.at(-1)!.fn();
       await expect.poll(() => timers.length).toBe(2); // đã xong lần hỏi đầu, hẹn lần kế
       expect([bodies(), lines.filter((l) => l.startsWith("[cleanup]"))]).toEqual([["open:body", "shut:body"], []]);
+      expect(cached()).toBe(1);
 
       const { previewId } = deps.contentCleanup.query.preview(30);
       expect(deps.contentCleanup.set({ afterDays: 30, previewId }, 1)).toMatchObject({ kind: "ok" });
       await expect.poll(() => lines.filter((l) => l.startsWith("[cleanup]")).length, { timeout: 5_000 }).toBe(2);
-      expect(bodies()).toEqual(["open:body"]);
-      expect(lines.filter((l) => l.startsWith("[cleanup]"))).toEqual(["[cleanup] RULE on days=30 by=1", expect.stringMatching(/^\[cleanup\] OK cleaned=1 bytes=\d+ unconfirmed=1 ms=\d+$/)]);
+      expect([bodies(), cached()]).toEqual([["open:body"], 0]);
+      expect(lines.filter((l) => l.startsWith("[cleanup]"))).toEqual(["[cleanup] RULE on days=30 cache=on by=1", expect.stringMatching(/^\[cleanup\] OK cleaned=1 bytes=\d+ cache=1 cacheBytes=4 unconfirmed=1 ms=\d+$/)]);
       deps.contentCleanupLoop!.stop();
     } finally {
       storage.close();

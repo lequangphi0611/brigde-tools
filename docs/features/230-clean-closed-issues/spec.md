@@ -56,7 +56,7 @@ Hệ quả: issue chỉ "đóng" theo cột Done của board mà trên GitHub v�
 
 **Lúc nào dọn.** Ngay sau khi bật hay đổi số ngày, rồi mỗi ngày (giờ VN) một lượt. Mỗi lần 50 issue; trước mỗi lần app xét lại từ đầu luật còn bật không và từng issue còn đủ điều kiện không, nên tắt giữa chừng hay vừa Ghim một issue thì có tác dụng ngay.
 
-**Tải lại** dùng nút Tải nội dung đã có (023): ai xem được issue đều tải được. Im lặng, không báo ai, không tự dịch. Dịch ngay trả tiền theo luật đang có (116): key của người bấm, không có thì key của app; đoạn còn trong bộ đệm thì không tốn lượt AI. Issue vừa tải lại được giữ thêm đủ số ngày đó.
+**Tải lại** dùng nút Tải nội dung đã có (023): ai xem được issue đều tải được. Im lặng, không báo ai, không tự dịch. Dịch ngay trả tiền theo luật đang có (116): key của người bấm, không có thì key của app; đoạn còn trong bộ đệm thì không tốn lượt AI (từ 231, bộ đệm của issue đã dọn thường cũng đã mất). Issue vừa tải lại được giữ thêm đủ số ngày đó.
 
 **Issue mở lại** không phải issue mới: không toast "issue mới", không làm ai có thêm dấu chưa đọc vì nội dung cũ. App tự lấy lại nội dung và dịch bù mọi nội dung cũ, kể cả title (`catch_up` của 018, app trả), kể cả khi đã có người tải lại từ lúc issue còn đóng, vì bản dịch cũ đã mất. Comment tới sau khi mở lại thì vẫn báo như thường. Ngoại lệ, có từ 023: issue vừa mở lại trên GitHub mà có người bấm Tải lại trước khi app kịp quét (vài phút), thì comment mới nằm trong lần tải đó được dịch bù chứ không báo.
 
@@ -185,13 +185,14 @@ Tool `translator`, chỉ admin: 401 khi chưa đăng nhập, 403 với member. G
 ### `GET /api/issue-cleanup` (mới)
 ```
 ContentCleanup = {
-  rule: { afterDays, enabledAt, enabledBy: string | null } | null,   // null: đang tắt. enabledBy: tên admin, null khi tài khoản không còn
+  rule: { afterDays, enabledAt, enabledBy: string | null, includesCache: boolean } | null,   // null: đang tắt. enabledBy: tên admin, null khi tài khoản không còn. (231) includesCache false: bật trước 231, bộ đệm chưa được dọn
   days: { min: 14, max: 365, suggested: 30 },
   running: boolean,                                                  // đang dọn một lượt
   cleanedIssues: number,                                             // số issue hiện chỉ còn title vì đã dọn
   lastRun: {
     startedAt, finishedAt,
     cleaned: number, bytes: number,                                  // đã dọn trong lượt đó
+    cacheEntries: number, cacheBytes: number,                        // (231) số đoạn và dung lượng đã xoá khỏi bộ đệm bản dịch, không nằm trong bytes
     unconfirmed: number,                                             // issue giữ lại vì GitHub nói còn mở, vừa đổi, hay không đọc được
     githubFailed: GitHubFailureReason | null                         // khác null: lượt dở, giờ sau làm lại, và lượt đó ghi đè `lastRun`
   } | null
@@ -211,6 +212,7 @@ CleanupPreview = {
     askGitHub: boolean                   // app không còn quét issue này: lúc dọn sẽ hỏi lại GitHub, có thể không dọn
   }],
   bytes: number,                         // cộng mọi issue ở trên
+  cache: { entries, bytes: number },     // (231) bản dịch cũ trong bộ đệm cũng sẽ xoá; không nằm trong bytes, không có danh sách
   kept: { pinned, interested, unread, involved, updated, used, translating: number }
 }
 ```
@@ -219,20 +221,25 @@ CleanupPreview = {
 Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, "afterDays": 30, "previewId"?: "…" }`. Trả về như `GET /api/issue-cleanup`.
 - `400 invalid_input`: sai dạng hay số ngày ngoài khoảng.
 - `409 preview_required`: bật hay hạ số ngày mà thiếu `previewId`.
-- `409 preview_outdated`: danh sách đã khác lúc xem trước. Xem lại rồi bật.
+- `409 preview_outdated`: danh sách issue, hay hai con số của bộ đệm (231), đã khác lúc xem trước. Xem lại rồi bật.
+- (231) Cùng số ngày đang bật: không kèm `previewId` thì không đổi gì; kèm `previewId` khi `rule.includesCache` là `false` thì được kiểm như lúc bật, xong thành `true`.
 - Trả lời ngay, không chờ dọn xong: `running` thường là `true` ngay sau khi bật ở app thật.
 
 ### `GET /api/issues/:id` (thêm một trường)
 `issue.contentsCleanedAt: string | null`: khác `null` là nội dung đã được dọn lúc đó, `contents` chỉ còn title. Tải lại bằng `POST /api/issues/:id/load` có sẵn; xong thì trường này về `null`.
 
 ### Để phần `f` lưu ý
-- Khối này nằm ở trang Dữ liệu của 228f (`/admin/data`), phần "Tự dọn dữ liệu cũ" của canvas epic. Canvas có thêm bộ đệm bản dịch: đó là 231, chưa làm thì đừng nói tới.
+- Khối này nằm ở trang Dữ liệu của 228f (`/admin/data`), phần "Tự dọn dữ liệu cũ" của canvas epic. Canvas có thêm bộ đệm bản dịch: server đã có (231), xem các dòng "(231)" dưới đây.
+- (231) Xem trước phải nêu `cache`: bao nhiêu đoạn, bao nhiêu dung lượng, cạnh dung lượng của issue (`bytes` không gồm phần này; cộng hai số nếu muốn một tổng). Không có danh sách để mở ra. Câu giải thích: bản dịch đang đọc được trong app không mất; cái mất là bản để dành để khỏi gọi AI lại.
+- (231) Câu xác nhận phải nói việc gì tốn lại tiền AI: issue đã dọn mà có người tải lại rồi bấm Dịch ngay, hoặc mở lại. Bảng đủ ở `docs/features/231-clean-translation-cache/spec.md`.
+- (231) `cache.entries` có thể lớn ngay ngày đầu, cả khi `issues` rỗng: bộ đệm có ngày dịch từ đầu, không phải chờ 30 ngày như "Đóng từ lúc". Đừng nói "chưa có gì để dọn" khi chỉ `issues` rỗng.
+- (231) `rule.includesCache` là `false`: nói bộ đệm chưa được dọn và cho xem trước lại với cùng số ngày. Sau đó gửi `PUT` như lúc bật. Bản phát hành đầu tiên đã có cả hai nên ca này hiếm, nhưng server giữ đúng.
 - Câu xác nhận phải nói đủ bốn thứ bị xoá ở bảng đầu mục Luật, và một câu về thứ không bao giờ bị đụng.
 - `issues` có thể dài hàng nghìn dòng: phải xem được hết (luật của epic), nên cần cuộn ảo hoặc chia trang ở web. API trả đủ một lần.
 - `issues` rỗng vẫn bật được. Cài mới hay vừa nâng cấp thì hay gặp: "Đóng từ lúc" của issue cũ chỉ đếm từ ngày cài bản 229, nên 30 ngày đầu danh sách trống. Nói điều đó thay vì để bảng trống.
 - `kept.involved` có thể lớn nhất: đây là lý do chính khiến ít issue được dọn. Nên hiện số này cạnh câu giải thích.
 - `409 preview_outdated`: tự tải lại xem trước, cho admin thấy danh sách mới, không tự bật.
-- Dọn xong thì `issue_content` và `issue_translation` ở trang Dữ liệu giảm, `free` tăng, tổng đứng yên. Dữ liệu vừa xoá còn nằm trong các bản sao lưu tới khi bản cũ bị thay (ADR-0062).
+- Dọn xong thì `issue_content`, `issue_translation` và (231) `translation_cache` ở trang Dữ liệu giảm, `free` tăng, tổng đứng yên. Dữ liệu vừa xoá còn nằm trong các bản sao lưu tới khi bản cũ bị thay (ADR-0062).
 - Trang issue: issue đã dọn có `contentsLoaded: true`, khác với "chưa tải nội dung" (`false`) của 023. Phải xét `contentsCleanedAt` trước. `translateNow.count` là 0 khi title đã dịch: đừng hiện "đã dịch hết".
 - Sau khi Tải lại, `contents` có bản gốc chưa dịch và `translateNow.count` lớn hơn 0: nút Dịch ngay hiện theo luật có sẵn. Không tự dịch.
 - Dọn xong có tín hiệu đẩy `translator.issues`, `translator.queue`, `translator.status`: trang issue đang mở tự đổi. Khối ở trang Dữ liệu thì hỏi lại `GET /api/issue-cleanup` khi `running`.
@@ -242,6 +249,7 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - Dựng e2e: app fake không tự dọn. Đóng issue bằng harness có sẵn, tiến đồng hồ, xem trước và bật qua API, rồi `POST /__test__/issue-cleanup` chạy một lượt, trả `{ run }`. Thêm hàm tương ứng vào `e2e/support/harness.ts`.
 
 ### Để 231 lưu ý
+Đã làm ở `docs/features/231-clean-translation-cache/spec.md`; giữ lại các điểm gốc:
 - Cùng một công tắc: đọc luật qua `ContentCleanupStore.rule()`. Xem trước và dấu `previewId` hiện chỉ gồm issue; 231 phải đưa cả bộ đệm vào cả hai, nếu không admin bật mà không biết bộ đệm cũng bị xoá. Ai đã bật trước khi có 231 thì cũng phải được xem rồi mới dọn bộ đệm.
 - Bộ đệm (bảng `translation`) chỉ có `created_at`, không biết lần dùng cuối và không biết thuộc issue nào: "cũ" là cũ theo ngày tạo, hoặc phải ghi thêm lần dùng.
 - Còn bộ đệm thì Tải lại rồi Dịch ngay, và dịch bù khi issue mở lại, gần như không tốn lượt AI. Dọn bộ đệm xong thì hai việc này tốn lại từ đầu: phải nói ở xem trước.
@@ -264,7 +272,7 @@ Canvas epic: khối "Tự dọn dữ liệu cũ" của artboard `DuLieu`. Trang 
 - Gọi AI: không, trừ dịch bù khi issue mở lại.
 
 ## Ngoài phạm vi
-- Bộ đệm bản dịch (231).
+- Bộ đệm bản dịch (231, đã làm riêng).
 - Dọn riêng từng board, số ngày riêng cho từng board.
 - Xoá hẳn issue, xoá title.
 - Làm nhỏ file `app.db` (cần `VACUUM` lúc app dừng).

@@ -228,6 +228,7 @@ import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/a
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
 import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatBoardScanLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { SelfGrantProject, type SelfGrantProjectResult } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
+import type { CachedTranslations } from "./tools/translator/contexts/tracking/application/cached-translations.port.ts";
 import { CleanIssueContents } from "./tools/translator/contexts/tracking/application/clean-issue-contents.ts";
 import { ContentCleanupLoop } from "./tools/translator/contexts/tracking/application/content-cleanup-loop.ts";
 import { formatCleanupRuleLine } from "./tools/translator/contexts/tracking/application/content-cleanup-line.ts";
@@ -945,7 +946,7 @@ function wireBoardScan(w: {
 }
 
 /**
- * (230, ADR-0089) Dọn nội dung issue đã đóng: lắp chung hai nhánh, gồm việc Translation xoá bản dịch theo. `onEnabled` chạy sau commit, khi admin vừa bật
+ * (230, 231, ADR-0089) Dọn nội dung issue đã đóng và bản dịch cũ trong bộ đệm: lắp chung hai nhánh, gồm việc Translation xoá bản dịch theo. `onEnabled` chạy sau commit, khi admin vừa bật
  * hay vừa chỉnh số ngày.
  */
 function wireContentCleanup(w: {
@@ -964,10 +965,11 @@ function wireContentCleanup(w: {
   w.bus.subscribe("IssueContentsCleaned", new DropTranslationsOnContentsCleaned(w.jobs).handle);
   const store = new SettingContentCleanupStore(w.settings);
   const translations: IssueTranslations = { busyIssues: (ids, since) => w.jobs.busyIssues(ids, since), bytesOf: (ids, except) => w.jobs.translationBytesOf(ids, except) };
+  const cache: CachedTranslations = new SqliteTranslationCache(w.storage, w.clock);
   const finder = new FindCleanableIssues({ repository: w.tracking, translations, owners: githubLoginOwnersOf(w.storage) });
-  const cleanup = new CleanIssueContents({ finder, store, repository: w.tracking, translations, github: w.github, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
-  const rule = new SetContentCleanup({ finder, store, unitOfWork: w.unitOfWork, clock: w.clock });
-  const query = new ContentCleanupQuery({ ...w, translations, finder, store, isRunning: () => cleanup.isRunning() });
+  const cleanup = new CleanIssueContents({ finder, store, repository: w.tracking, translations, cache, github: w.github, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  const rule = new SetContentCleanup({ finder, cache, store, unitOfWork: w.unitOfWork, clock: w.clock });
+  const query = new ContentCleanupQuery({ ...w, translations, finder, cache, store, isRunning: () => cleanup.isRunning() });
   return {
     store,
     cleanup,
@@ -2017,7 +2019,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const pushHub = createPushHub();
     wireTranslatorSignals(bus, pushHub);
     const jobs = new SqliteTranslationJobRepository(storage);
-    bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+    bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(trackingRepository)).handle);
     // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
     bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
     const settings = new SqliteSettingStore(storage);
@@ -2222,7 +2224,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const pushHub = createPushHub();
   wireTranslatorSignals(bus, pushHub);
   const jobs = new SqliteTranslationJobRepository(storage);
-  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(trackingRepository)).handle);
   // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
   bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
   const settings = new SqliteSettingStore(storage);

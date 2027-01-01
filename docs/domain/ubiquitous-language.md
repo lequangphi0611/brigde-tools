@@ -105,7 +105,8 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Job đang giữ | `TranslationJob.held` | Translation | (018) Job của issue không còn board nào quét: không được lấy, không tính là đang chờ. Thả thì thành dịch bù |
 | Dọn nội dung | `CleanIssueContents`, event `IssueContentsCleaned` | Tracking | (230, ADR-0089) App tự xoá body, comment và bản dịch của chúng ở issue đã đóng từ lâu mà không ai còn cần. Issue, title và mọi dấu của người dùng còn nguyên. **Khác** Gỡ board (xoá cả issue) |
 | Luật dọn | `CleanupRule` / `SetContentCleanup` | Tracking | (230) Số ngày đóng trước khi dọn (14 đến 365), một số chung cho cả app, mặc định tắt. Chỉ admin đặt, và phải qua Xem trước khi dọn |
-| Xem trước khi dọn | `FindCleanableIssues`, `previewId` | Tracking | (230) Danh sách đủ mọi issue sẽ bị dọn và số issue được giữ theo lý do. Muốn bật phải gửi kèm dấu của đúng danh sách vừa xem |
+| Xem trước khi dọn | `FindCleanableIssues`, `previewId` | Tracking | (230) Danh sách đủ mọi issue sẽ bị dọn và số issue được giữ theo lý do; (231) kèm số đoạn và dung lượng bộ đệm sẽ xoá. Muốn bật phải gửi kèm dấu của đúng những gì vừa xem |
+| Bản dịch cũ trong bộ đệm | `CachedTranslations`, `cacheCutoff` | Tracking, Translation | (231) Đoạn trong bộ đệm có lần dịch gần nhất đã đủ số ngày của Luật dọn. **Khác** bản dịch hiện hành của nội dung (`content_translation`), thứ người dùng đang đọc |
 | Issue đã dọn | `hasCleanedContents` (`Issue.contentsCleanedAt`, `contentsFetchedAt`) | Tracking | (230) Issue chỉ còn title vì nội dung đã được dọn và chưa ai tải lại. **Khác** issue chưa tải nội dung (`contentsLoaded = false`) |
 | Tải lại | `LoadIssueOnDemand.load` | Tracking | (230) Tải nội dung (023) dùng cho issue đã dọn: lấy lại bản gốc từ GitHub, im lặng, không tự dịch |
 | Kế thừa listen | `listening: null` | Tracking | Issue không đặt riêng → có theo dõi, miễn là còn board đang quét |

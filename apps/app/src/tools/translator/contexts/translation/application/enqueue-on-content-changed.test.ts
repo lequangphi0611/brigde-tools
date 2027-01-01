@@ -11,6 +11,7 @@ import { trackedProjectId } from "../../tracking/domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "../../tracking/application/poll-cycle.ts";
 import { SqliteTrackingRepository } from "../../tracking/infrastructure/sqlite-tracking-repository.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
+import { TrackingIssueContentReader } from "../infrastructure/tracking-issue-content-reader.ts";
 import { EnqueueOnContentChanged } from "./enqueue-on-content-changed.ts";
 
 const t = (hm: string) => `2026-11-20T${hm}:00Z`;
@@ -28,7 +29,7 @@ class Env {
   jobs = new SqliteTranslationJobRepository(this.db);
   project: PollProjectConfig = { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] };
   constructor() {
-    this.bus.subscribe("ContentChanged", new EnqueueOnContentChanged(this.jobs).handle);
+    this.bus.subscribe("ContentChanged", new EnqueueOnContentChanged(this.jobs, new TrackingIssueContentReader(this.tracking)).handle);
   }
   board(...issues: GitHubIssueSnapshot[]) {
     this.github.seedIssues(issues);
@@ -146,5 +147,35 @@ describe("AC-6 (phần tạo job) job running của issue không bị sửa", ()
     expect(j2.items).toEqual([{ contentId: "comment:c9", reason: "new_comment" }]);
     // Chưa lấy được J2 khi J1 còn running.
     expect(env.jobs.claimNext("2026-11-20T12:01:00.000Z")).toBeUndefined();
+  });
+});
+
+describe("231 AC-6 dịch bù bỏ qua nội dung đang có bản dịch đúng", () => {
+  const AT = "2026-11-20T12:00:00.000Z";
+  const publish = (reason: "catch_up" | "edited" | "new_comment", ...contentIds: string[]) => env.bus.publish([{ type: "ContentChanged", projectId: "org:fake/1", issueId: "A", contentIds, reason, occurredAt: AT }]);
+  const translated = (contentId: string, sourceHash?: string) => ({ contentId, issueId: "A", sourceHash: sourceHash ?? env.tracking.listContents("A").find((c) => c.id === contentId)!.hash, text: "dịch", model: "m", translatedAt: AT });
+  const items = () => env.jobs.list().flatMap((j) => j.items.map((i) => `${i.contentId} ${i.reason}`));
+
+  beforeEach(async () => {
+    await baseline(issue("Z", "08:00"));
+    env.board(issue("Z", "08:00"), issue("A", "10:00", { comments: [cm("c1", "09:30")] }));
+    await env.poll();
+    env.jobs.complete(env.jobs.claimNext(AT)!.id, [translated("title:A"), translated("body:A", "chữ cũ")]);
+  });
+
+  it("chỉ xếp nội dung chưa dịch, hay dịch từ chữ cũ", () => {
+    publish("catch_up", "title:A", "body:A", "comment:c1");
+    expect(items()).toEqual(["body:A catch_up", "comment:c1 catch_up"]);
+  });
+
+  it("mọi nội dung đã có bản dịch đúng thì không tạo việc", () => {
+    publish("catch_up", "title:A");
+    expect(env.jobs.list()).toEqual([]);
+  });
+
+  it("lý do khác thì vẫn xếp như trước", () => {
+    publish("edited", "title:A");
+    publish("new_comment", "title:A");
+    expect(items()).toEqual(["title:A new_comment"]);
   });
 });

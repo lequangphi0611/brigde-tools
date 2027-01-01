@@ -7,13 +7,16 @@ export const CONTENT_CLEANUP_RUN_KEY = "tracking.contentCleanupRun";
 
 const isInstant = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 
-/** Adapter `ContentCleanupStore` trên `SettingStore`. Luật có số ngày ngoài khoảng cho phép cũng coi là hỏng: thà không dọn. */
+/** Lượt dọn lưu trước 231 không có số của bộ đệm. */
+const countOf = (v: unknown): number => (typeof v === "number" ? v : 0);
+
+/** Adapter `ContentCleanupStore` trên `SettingStore`. Luật có số ngày ngoài khoảng cho phép cũng coi là hỏng: thà không dọn. Luật lưu trước 231 thì chưa gồm bộ đệm. */
 export class SettingContentCleanupStore implements ContentCleanupStore {
   constructor(private readonly settings: SettingStore) {}
 
   rule(): CleanupRule | null {
     const v = this.read<CleanupRule>(CONTENT_CLEANUP_RULE_KEY);
-    return v !== null && typeof v.afterDays === "number" && isCleanupDays(v.afterDays) && isInstant(v.enabledAt) && typeof v.enabledBy === "number" ? v : null;
+    return v !== null && typeof v.afterDays === "number" && isCleanupDays(v.afterDays) && isInstant(v.enabledAt) && typeof v.enabledBy === "number" ? { ...v, includesCache: v.includesCache === true } : null;
   }
 
   saveRule(rule: CleanupRule | null): void {
@@ -23,7 +26,7 @@ export class SettingContentCleanupStore implements ContentCleanupStore {
 
   lastRun(): CleanupRun | null {
     const v = this.read<CleanupRun>(CONTENT_CLEANUP_RUN_KEY);
-    return v !== null && isInstant(v.startedAt) && isInstant(v.finishedAt) && [v.cleaned, v.bytes, v.unconfirmed].every((n) => typeof n === "number") && (v.githubFailed === null || typeof v.githubFailed === "string") ? v : null;
+    return v !== null && isInstant(v.startedAt) && isInstant(v.finishedAt) && [v.cleaned, v.bytes, v.unconfirmed].every((n) => typeof n === "number") && (v.githubFailed === null || typeof v.githubFailed === "string") ? { ...v, cacheEntries: countOf(v.cacheEntries), cacheBytes: countOf(v.cacheBytes) } : null;
   }
 
   saveRun(run: CleanupRun): void {

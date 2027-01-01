@@ -5,6 +5,7 @@ import { CLEANUP_HOLDS, cleanupCutoff, cleanupHold, isCleanupDue, isFreshScan, t
 import type { StoredIssue } from "../domain/issue.ts";
 import { interestOn, relevanceFor, type ManualInterest, type RelevanceContent } from "../domain/relevance.ts";
 import { isAfter } from "../domain/timestamps.ts";
+import type { CachedTranslationsSize } from "./cached-translations.port.ts";
 import type { GitHubLoginOwners } from "./github-login-owners.port.ts";
 import type { IssueTranslations } from "./issue-translations.port.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
@@ -96,8 +97,8 @@ export class FindCleanableIssues {
   }
 }
 
-/** Dấu của đúng danh sách admin vừa xem: danh sách hay số ngày khác đi thì dấu khác. */
-export function cleanupPreviewId(afterDays: number, issues: readonly CleanableIssue[]): string {
+/** Dấu của đúng những gì admin vừa xem: số ngày, danh sách issue, hay hai con số của bộ đệm (231) khác đi thì dấu khác. */
+export function cleanupPreviewId(afterDays: number, issues: readonly CleanableIssue[], cache: CachedTranslationsSize): string {
   const ids = issues.map((i) => i.issue.id).sort();
-  return createHash("sha256").update(JSON.stringify([afterDays, ids])).digest("hex").slice(0, 32);
+  return createHash("sha256").update(JSON.stringify([afterDays, ids, cache.entries, cache.bytes])).digest("hex").slice(0, 32);
 }
