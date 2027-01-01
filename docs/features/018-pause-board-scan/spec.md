@@ -78,7 +78,7 @@ Scenario: AC-4 Quét lại thì dịch bù
   And bản dịch đang giữ được thả, thời gian chờ tính từ lúc thả
   And board về trạng thái đang quét
   When trong lúc tạm dừng có board khác được thêm, chứa cùng issue mới
-  Then issue đó vẫn được dịch bù, dù board kia lấy mốc trước hay chờ cùng vòng
+  Then issue đó vẫn được dịch bù, dù board kia lấy mốc trước hay chờ cùng vòng, miễn là từ lúc đó chưa ai đụng tới issue (giới hạn: ADR-0088, Hệ quả)
 
 Scenario: AC-5 Không báo dồn
   When các bản dịch bù xong
@@ -241,4 +241,5 @@ Không.
 | 6 Review | 2027-01-01 | Độc lập: người review ở ngữ cảnh riêng, kiêm soát giải pháp, dựng ca thật và phá thử code ở 8 chỗ. Giải pháp giữ nguyên. 1 must-fix (quét bù làm mất thông báo của issue mà board khác vẫn quét nhưng chưa kịp thấy), 3 should-fix (hai đường gỡ board để job giữ mãi; mở issue bằng URL không thả job khi nội dung không đổi), 5 nit; đã sửa hết, mỗi lỗi hành vi có test. Khác đề xuất: vòng thường không báo thả cho mọi issue mà chỉ cho issue còn hàng ở một board không quét |
 | 5 Verify | 2027-01-01 | CI PR #62 ở `67f23428`: checks, e2e 1–3, verify đều xanh |
 | 6 Review | 2027-01-01 | Độc lập: lần hai, người khác, chỉ soát bản sửa `926316cb`, dựng ca trên SQLite thật và phá thử 21 chỗ. 1 must-fix do chính bản sửa gây ra (xếp board quét bù xuống cuối làm board chưa lấy mốc chạy trước, issue mới mất phần dịch bù), 3 should-fix (thả sớm job của issue chỉ còn ở board tạm dừng khác; tự mở issue của board cấu hình đã bỏ khỏi file không thả job; issue mới mất dịch bù khi một board thêm lúc tạm dừng đã lấy mốc), 5 nit; đã sửa hết, có test, phá thử 10 chỗ đều đỏ |
+| 6 Review | 2027-01-01 | Độc lập: lần ba, người khác nữa, chỉ soát `88b94c4d`, chạy 21 ca trên bản sửa và bản trước để so. APPROVE, không must-fix; 1 should-fix và 2 nit là giới hạn còn lại của dịch bù khi có board thêm vào lúc tạm dừng, ghi vào ADR-0088 "Hệ quả" theo đề xuất, không thêm luật |
 | User duyệt | 2027-01-01 | User giữ cả 10 điểm tự quyết ("Giữ cả mười"). Danh sách ở file chiến dịch |

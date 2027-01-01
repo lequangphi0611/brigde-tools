@@ -29,7 +29,8 @@ Admin cần cắt phần tốn của một board không ai mở mà không mất
 - Vài issue lỗi lẻ trong vòng quét bù được xử lý ở vòng sau như nội dung mới, nên có thể có vài thông báo. Giữ board ở `catching_up` tới khi không còn lỗi nào thì một issue hỏng mãi sẽ làm cả board im lặng mãi.
 - Issue mới xuất hiện ở cả board quét bù và một board đang quét, đúng vòng mà board đang quét bị GitHub lỗi: issue đó thành dịch bù, không được báo.
 - Board cấu hình bị bỏ khỏi file lúc đang tạm dừng: job của nó vẫn giữ tới khi khai lại board, issue sang board đang quét, hoặc có người tự mở. Chạy chúng chỉ tốn tiền cho thứ không ai xem.
-- Thêm một board mới chứa issue của board đang tạm dừng: với issue app đã theo dõi, vòng quét kế của board mới thấy phần đã lỡ như thay đổi mới, nên các issue đó thành chưa đọc (không có toast). Issue sinh ra trong lúc tạm dừng thì chỉ được dịch khi quét lại board kia.
+- Thêm một board mới chứa issue của board đang tạm dừng: với issue app đã theo dõi, vòng quét kế của board mới thấy phần đã lỡ như thay đổi mới, nên các issue đó thành chưa đọc (không có toast). Issue sinh ra trong lúc tạm dừng thì chờ quét bù của board kia, và **có thể sót**: nếu board mới đã lấy mốc nó, rồi trước khi quét bù nó có comment mới, được assign hay có người tự mở, hoặc đúng vòng quét bù app không lấy được nó, thì title và body không được dịch bù. Người dùng vẫn bấm Dịch ngay được. Không vá thêm: Tracking không biết nội dung nào đã dịch, và mỗi luật thêm ở đây dễ sinh lỗi mới.
+- Board cấu hình bị bỏ rồi khai lại trong lúc board kia tạm dừng thì lấy mốc lại, nên vài issue cũ của nó vừa được thêm vào board kia có thể được dịch thừa, không báo ai.
 - Ai thêm truy vấn job chờ phải lọc `held = 0`; ai thêm luật tính theo các board của issue phải chọn giữa `projectActive` (còn theo dõi, dùng cho quyền xem) và `projectScanned` (số liệu còn mới).
 
 ## Khi nào phải đổi
