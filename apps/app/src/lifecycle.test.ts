@@ -48,6 +48,21 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
   return { lifecycle, calls, exits };
 }
 
+describe("lifecycle: dọn nội dung issue đã đóng (230)", () => {
+  it("start sau khi server lên, stop trước khi đóng DB", () => {
+    const calls: string[] = [];
+    const lifecycle = createLifecycle({
+      deps: { contentCleanupLoop: { start: () => calls.push("cleanup.start"), stop: () => calls.push("cleanup.stop") }, storage: { close: () => calls.push("db.close") } },
+      log: () => {},
+      closeServer: () => {},
+      exit: () => {},
+    });
+    lifecycle.onListening();
+    lifecycle.shutdown();
+    expect(calls).toEqual(["cleanup.start", "cleanup.stop", "db.close"]);
+  });
+});
+
 describe("lifecycle: tự log worklog (206)", () => {
   it("start sau khi server lên, stop trước khi đóng DB", () => {
     const calls: string[] = [];

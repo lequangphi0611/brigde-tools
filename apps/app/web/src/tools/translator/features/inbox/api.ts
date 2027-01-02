@@ -1,3 +1,4 @@
+import type { BoardScanDto } from "../../shared/board-scan.ts";
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 
 /** Hình JSON của một dòng `GET /api/issues`. */
@@ -28,6 +29,8 @@ export interface InboxProjectDto {
   readonly owner: string;
   readonly ownerType: "org" | "user";
   readonly number: number;
+  /** (018) Trạng thái quét; vắng ở server cũ. */
+  readonly scan?: BoardScanDto;
 }
 
 /** Hình JSON của `GET /api/issues` (khớp `IssueListView` phía server; web không import server). */

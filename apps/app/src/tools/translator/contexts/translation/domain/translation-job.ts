@@ -79,6 +79,11 @@ export interface TranslationJob {
   readonly requester: TranslationRequester | null;
   /** (116) Nguồn key của lần chạy gần nhất; null = chưa chạy lần nào. Ghi khi một lần chạy chọn engine. */
   readonly lastKeySource: JobKeySource | null;
+  /**
+   * (018) Không board nào đang quét issue này: job chờ thì worker không lấy, job đang dịch mà lỗi thì về chờ cũng không chạy lại. Vắng = không giữ.
+   * Giữ hay thả không đổi `status`.
+   */
+  readonly held?: boolean;
   readonly items: readonly JobItem[];
 }
 
@@ -92,9 +97,9 @@ export interface ContentTranslation {
   readonly translatedAt: string;
 }
 
-const STRENGTH: Record<JobItemReason, number> = { edited: 0, requested: 1, new_comment: 2, new_issue: 3 };
+const STRENGTH: Record<JobItemReason, number> = { catch_up: -1, edited: 0, requested: 1, new_comment: 2, new_issue: 3 };
 
-/** `reason` mạnh hơn thắng: new_issue > new_comment > requested > edited. */
+/** `reason` mạnh hơn thắng: new_issue > new_comment > requested > edited > catch_up. */
 export function strongerReason(a: JobItemReason, b: JobItemReason): JobItemReason {
   return STRENGTH[b] > STRENGTH[a] ? b : a;
 }
@@ -109,10 +114,21 @@ export function mergeJobItems(base: readonly JobItem[], incoming: readonly JobIt
   return [...merged.values()];
 }
 
-/** 2 nếu có mục `requested` (người dùng đang chờ), 1 nếu có nội dung mới (sẽ có toast), 0 nếu chỉ `edited`. */
+/** 2 nếu có mục `requested` (người dùng đang chờ), 1 nếu có nội dung mới (sẽ có toast), 0 nếu có `edited`, -1 nếu chỉ dịch bù (018: không chen trước việc mới). */
 export function jobPriority(items: readonly JobItem[]): number {
   if (items.some((i) => i.reason === "requested")) return 2;
-  return items.some((i) => i.reason !== "edited") ? 1 : 0;
+  if (items.some((i) => i.reason === "new_issue" || i.reason === "new_comment")) return 1;
+  return items.some((i) => i.reason === "edited") ? 0 : -1;
+}
+
+/**
+ * (018) Thả job đang giữ: mục của app thành dịch bù (không toast, không chưa đọc), thời gian chờ tính lại từ `now`. Job không bị giữ trả nguyên.
+ * Mọi đường đưa job đang giữ chạy lại đều qua đây.
+ */
+export function releaseJob(job: TranslationJob, now: string): TranslationJob {
+  if (!job.held) return job;
+  const items = job.items.map((i) => (i.reason === "requested" ? i : { contentId: i.contentId, reason: "catch_up" as const }));
+  return { ...job, held: false, items, priority: jobPriority(items), waitingSince: later(now, job.nextAttemptAt) ?? now };
 }
 
 /**
@@ -120,9 +136,10 @@ export function jobPriority(items: readonly JobItem[]): number {
  * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau (trừ `input_too_large`: chỉ giữ mục mới). `createdAt` giữ nguyên.
  * (116) Người yêu cầu và `lastKeySource` giữ nguyên (poll là việc của app, không ghi người yêu cầu); riêng job `failed` vì lỗi key
  * (`isKeyErrorCode`) mở lại thì **bỏ người yêu cầu** (thành job của app) và đặt `lastKeySource = null`: một key hỏng của người yêu cầu
- * không chặn bản dịch của issue.
+ * không chặn bản dịch của issue. (018) Job đang giữ được thả: nội dung mới tới nghĩa là issue đang được quét, hoặc có người vừa mở nó.
  */
-export function applyChange(job: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
+export function applyChange(current: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
+  const job = releaseJob(current, occurredAt);
   if (job.status === "running") throw new Error("job running không bị sửa");
   const reopened = job.status === "failed";
   // Mục của job `input_too_large` không đi theo thay đổi mới (nó sẽ lại quá dài và chặn các thay đổi sau); chờ 011.
@@ -147,7 +164,8 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
  * (116) Có ít nhất một mục được chọn → người yêu cầu = người bấm (ghi đè người cũ: "người bấm gần nhất"); đổi người yêu cầu thì
  * `lastKeySource = null` (nguồn key của lần chạy trước thuộc người cũ, Hàng đợi hiện "Chưa chọn key" tới lần chạy kế).
  */
-export function applyRequest(job: TranslationJob, contentIds: readonly string[], occurredAt: string, requester: TranslationRequester): TranslationJob {
+export function applyRequest(current: TranslationJob, contentIds: readonly string[], occurredAt: string, requester: TranslationRequester): TranslationJob {
+  const job = releaseJob(current, occurredAt);
   if (job.status === "running") throw new Error("job running không bị sửa");
   const chosen = new Set(contentIds);
   const reopened = job.status === "failed";
@@ -172,12 +190,16 @@ export function applyRequest(job: TranslationJob, contentIds: readonly string[],
 
 const later = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : Date.parse(a) >= Date.parse(b) ? a : b);
 
+/** (018) Hai job của một issue gộp lại thì chỉ còn giữ khi cả hai đang giữ: job kia có thể có mục người dùng đang chờ. */
+const heldTogether = (a: TranslationJob, b: TranslationJob, now: string): [TranslationJob, TranslationJob] => (a.held && b.held ? [a, b] : [releaseJob(a, now), releaseJob(b, now)]);
+
 /**
  * Gộp job vừa được trả về `queued` (thử lại hoặc khôi phục) vào job `queued` đã có của cùng issue:
  * hợp mục, `attempts` lớn hơn, `nextAttemptAt` muộn hơn, `priority` tính lại. (116) Người yêu cầu của job đích nếu có, không thì
  * của job trả về; `lastKeySource` của job đích.
  */
-export function mergeRetried(target: TranslationJob, retried: TranslationJob, now: string): TranslationJob {
+export function mergeRetried(into: TranslationJob, back: TranslationJob, now: string): TranslationJob {
+  const [target, retried] = heldTogether(into, back, now);
   const items = mergeJobItems(target.items, retried.items);
   return {
     ...target,
@@ -199,7 +221,8 @@ export function mergeRetried(target: TranslationJob, retried: TranslationJob, no
  * bỏ (như `applyChange` mở lại job lỗi key), job đích giữ người yêu cầu của chính nó (null = job của app; có người bấm trong lúc chạy =
  * "người bấm gần nhất"). `lastKeySource` của job đích.
  */
-export function mergeFailed(target: TranslationJob, failed: TranslationJob, now: string): TranslationJob {
+export function mergeFailed(into: TranslationJob, back: TranslationJob, now: string): TranslationJob {
+  const [target, failed] = heldTogether(into, back, now);
   const items = mergeJobItems(target.items, failed.items);
   return {
     ...target,

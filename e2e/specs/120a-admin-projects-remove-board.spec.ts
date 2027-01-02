@@ -61,7 +61,7 @@ const OLD_LEAD_TAIL = "Hiện trang này chỉ có cài đặt cho phép member 
 /** UI-2. */
 const LIST_HEADING = "Board đang theo dõi";
 const LIST_LEAD =
-  "Mọi board app đang quét, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. Board nguồn Cấu hình khai báo trong config.json: muốn gỡ, bỏ board khỏi file (app thôi theo dõi từ lần khởi động sau, không xoá dữ liệu đã tải).";
+  "Mọi board app đang theo dõi, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. Tạm dừng quét thì giữ dữ liệu, chỉ thôi lấy nội dung mới. Board nguồn Cấu hình khai báo trong config.json: muốn gỡ, bỏ board khỏi file (app thôi theo dõi từ lần khởi động sau, không xoá dữ liệu đã tải).";
 const SOURCE_CONFIG = "· Cấu hình";
 const SOURCE_APP = "· Thêm trong app";
 const NO_ADDER_SR = "Không ghi người thêm";

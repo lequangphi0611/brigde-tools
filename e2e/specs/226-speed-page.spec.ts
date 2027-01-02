@@ -803,7 +803,7 @@ test("AC-10 Menu: mục Tốc độ nằm giữa Lỗi và Nhắn tin; member kh
   await page.goto("/admin/members");
   const sidebar = page.getByTestId("app-sidebar");
   const ops = sidebar.locator('[data-nav-group="ops"]');
-  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T5).toEqual(["nav-attention", "nav-usage", "nav-errors", "nav-speed", "nav-messages"]);
+  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T5).toEqual(["nav-attention", "nav-usage", "nav-errors", "nav-speed", "nav-data", "nav-messages"]);
   const nav = sidebar.getByTestId("nav-speed");
   await expect(nav).toHaveText("Tốc độ");
   await nav.click();

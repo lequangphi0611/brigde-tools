@@ -34,6 +34,7 @@ export const attentionCopy = {
     queue: speedCopy.places.queueLink,
     status: "Mở Tình trạng",
     ai: "Mở Cài đặt AI",
+    data: "Mở trang Dữ liệu",
     person: (name: string) => `Xem từng lần của ${name}`,
   },
 
@@ -150,6 +151,17 @@ export const attentionCopy = {
     noticeTodo: "Xem thông báo của Windows có đang tắt trên máy đó không. Khi chưa sửa, việc nên làm ngay chỉ hiện ở trang này và ở số trên menu.",
     noticeWhy: (n: number, at: string) => `Hỏng ${n} lần hôm nay, lần cuối lúc ${at}.`,
     alsoNotice: "Máy chạy app cũng không hiện được thông báo.",
+  },
+
+  idleBoard: {
+    oneTitle: (name: string, days: number) => `Board ${name} không ai mở quá ${days} ngày`,
+    manyTitle: (n: number, days: number, names: string) => `${n} board không ai mở quá ${days} ngày: ${names}`,
+    moreBoards: (names: string, rest: number) => `${names} và ${rest} board khác`,
+    oneTodo: "App vẫn quét và dịch board này. Không cần nữa thì tạm dừng quét hoặc gỡ.",
+    manyTodo: "App vẫn quét và dịch các board này. Không cần nữa thì tạm dừng quét hoặc gỡ.",
+    opened: (name: string, days: number) => `${name} ${days} ngày trước`,
+    neverOpened: (name: string, days: number) => `${name} chưa ai mở trong ${days} ngày qua`,
+    why: (rows: string) => `Lần mở cuối: ${rows}.`,
   },
 
   usage: {

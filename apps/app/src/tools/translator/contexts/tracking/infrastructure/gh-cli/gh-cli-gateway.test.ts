@@ -123,6 +123,30 @@ describe("GhCliGateway.scanProject", () => {
   });
 });
 
+describe("GhCliGateway.fetchIssueStates (230)", () => {
+  it("250 id -> 3 lần gọi, mỗi lần tối đa 100; chỉ hỏi trạng thái, không hỏi nội dung", async () => {
+    const items: FixtureItem[] = Array.from({ length: 250 }, (_, i) => ({ kind: "issue", issue: issue(`I_${i}`), state: i % 2 ? "CLOSED" : "OPEN" }));
+    const { gw, calls } = gateway({ ...contractFixture(), items });
+    const { issues, missing } = await gw.fetchIssueStates(items.map((_, i) => `I_${i}`));
+    expect([issues.length, issues.filter((s) => s.state === "CLOSED").length, missing]).toEqual([250, 125, []]);
+    const sent = calls().map((c) => JSON.parse(c.stdin));
+    expect(sent.map((b) => b.variables.ids.length)).toEqual([100, 100, 50]);
+    expect(sent[0].query).not.toMatch(/body|comments|title/);
+  });
+
+  // Token hỏng làm mọi node null: coi là "không đọc được" thì issue bị giữ mà không ai biết vì sao.
+  it.each<[string, GitHubFailureReason]>([
+    ["auth-partial", "not_authenticated"],
+    ["scope-partial", "scope_missing"],
+    ["network", "network"],
+    ["garbage", "bad_output"],
+  ])("chế độ %s -> %s, không trả về như issue không đọc được", async (mode, reason) => {
+    const e = await gateway(contractFixture(), mode).gw.fetchIssueStates(["I_open"]).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GitHubFailure);
+    expect((e as GitHubFailure).reason).toBe(reason);
+  });
+});
+
 describe("GhCliGateway.fetchIssueDetails", () => {
   it("AC-4: 230 comment -> 1 lần nodes(ids) + 2 lần comment, đủ, đúng thứ tự, không trùng", async () => {
     const comments = Array.from({ length: 230 }, (_, i) => ({

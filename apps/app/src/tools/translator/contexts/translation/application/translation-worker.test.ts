@@ -1615,3 +1615,83 @@ describe("120a AC-11 gỡ board khi job của issue bị xoá đang chạy", () 
     expect(env.logs.some((l) => l.startsWith(`[translate] CANCEL job=${job.id} `))).toBe(true);
   });
 });
+
+describe("231 AC-6 dịch bù bỏ qua nội dung đang có bản dịch đúng", () => {
+  const ALL = ["title:A", "body:A", "comment:c1"];
+  const sent = () => env.probe.calls.map((c) => c.segments.map((s) => s.id));
+  beforeEach(async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A", "body:A"], "new_issue");
+    await env.worker.drain();
+    env.db.raw.exec("DELETE FROM translation"); // bộ đệm đã dọn
+    env.probe.calls = [];
+    env.logs = [];
+    env.bus.reset();
+  });
+
+  it("chỉ gửi đoạn chưa dịch, hay dịch từ chữ cũ", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["body:A", "body", "本文 đã sửa"], ["comment:c1", "comment", "コメントA1"]]);
+    env.enqueue("A", ALL, "catch_up");
+    await env.worker.drain();
+    expect([sent(), env.repo.list(), env.repo.listTranslationsForIssue("A").length]).toEqual([[["body:A", "comment:c1"]], [], 3]);
+    expect(env.bus.published).toMatchObject([{ type: "TranslationReady", contents: [{ contentId: "body:A" }, { contentId: "comment:c1" }] }]);
+  });
+
+  it("issue mở lại kèm comment mới: chỉ gửi comment, title làm gợi ý, chỉ báo comment", async () => {
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.enqueue("A", ["title:A", "body:A"], "catch_up");
+    await env.worker.drain();
+    expect([sent(), env.probe.calls[0]!.context.hint]).toEqual([[["comment:c1"]], "題名A"]);
+    expect(env.bus.published).toMatchObject([{ type: "TranslationReady", contents: [{ contentId: "comment:c1", reason: "new_comment" }] }]);
+  });
+
+  it("dịch bù hỏng hẳn rồi có người bấm Dịch ngay: việc chỉ còn phần chưa dịch", async () => {
+    env.probe.failures = [new TranslationFailure("input_too_large", "dài")];
+    env.enqueue("A", ALL, "catch_up");
+    await env.worker.drain();
+    expect(env.repo.list()).toMatchObject([{ status: "failed", items: [{ contentId: "comment:c1" }] }]);
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], occurredAt: iso("10:10"), requester: { userId: 1, keyRule: "app" } });
+    await env.worker.drain();
+    expect(sent()).toEqual([["comment:c1"], ["comment:c1"]]);
+  });
+
+  it("đã có đủ bản dịch đúng thì bỏ việc, không gọi AI, không báo gì, bản dịch giữ nguyên", async () => {
+    const before = env.repo.listTranslationsForIssue("A");
+    env.enqueue("A", ["title:A", "body:A"], "catch_up");
+    expect(await env.worker.drain()).toMatchObject({ skipped: 1, remaining: 0 });
+    expect([sent(), env.repo.list(), env.bus.published, env.repo.listTranslationsForIssue("A"), env.logs]).toEqual([[], [], [], before, ["[translate] SKIP job=2 reason=translated requester=-"]]);
+  });
+
+  it("lý do khác thì vẫn dịch, vì người dùng chờ hoặc được báo", async () => {
+    for (const reason of ["new_issue", "new_comment", "edited"] as const) {
+      env.enqueue("A", ["body:A"], reason);
+      await env.worker.drain();
+      env.db.raw.exec("DELETE FROM translation");
+    }
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["body:A"], occurredAt: iso("10:00"), requester: { userId: 1, keyRule: "app" } });
+    await env.worker.drain();
+    expect(sent()).toEqual([["body:A"], ["body:A"], ["body:A"], ["body:A"]]);
+  });
+
+  it("sửa rồi sửa về như cũ trong lúc bản của chữ giữa chừng đang dịch dở: bản sai được dịch lại", async () => {
+    env.probe.hold = true;
+    env.reader.set("A", [["body:A", "body", "chữ giữa chừng"]]);
+    env.enqueue("A", ["body:A"], "edited");
+    env.worker.pump();
+    await flush();
+    env.reader.set("A", [["body:A", "body", "本文A"]]);
+    env.enqueue("A", ["body:A"], "catch_up");
+    env.probe.hold = false;
+    env.probe.pending.splice(0).forEach((p) => p.release());
+    await env.worker.drain();
+    expect([sent().length, env.repo.getTranslation("body:A")?.sourceHash]).toEqual([2, sha("本文A")]);
+  });
+
+  it("việc bị giữ lúc tạm dừng board rồi được thả (018): chữ đã sửa về như cũ thì không dịch lại", async () => {
+    env.enqueue("A", ["body:A"], "edited");
+    env.repo.hold(["A"]);
+    env.repo.release(["A"], iso("10:05"));
+    await env.worker.drain();
+    expect([sent(), env.repo.list()]).toEqual([[], []]);
+  });
+});

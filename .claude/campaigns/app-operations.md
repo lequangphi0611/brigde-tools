@@ -1,9 +1,9 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ user merge PR #60 và deploy. Mục kế là 15 (đợt 3, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: đã xong mọi mục (228, 018, 230, 231), chưa merge. Mục kế là 19 (232b, duet), đợt 4.
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
-- Nhánh: `claude/great-thompson-r5cdl9` (dựng lại từ `main` sau khi đợt 1 merge) · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (nháp) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
+- Nhánh: **đợt 3: `claude/app-operations-dot-3`, nền là `main`, PR #63 (nháp)**; chỗ nào dưới đây nói "nhánh chung" thì nay là nhánh này. PR #63 thay cho #62, tự đóng khi nhánh nền `claude/great-thompson-r5cdl9` bị xoá · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (đã merge) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
@@ -43,10 +43,12 @@ Mọi mục chạy bằng `/feature <số>`.
 | 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | ✅ (story đóng) | 0760f991 |
 | – | Merge PR #60, deploy, dùng thật hai tuần, xem lại ngưỡng | user | chờ (làm được ngay) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
-| 15 | 228b, 018b | duet | chờ | |
-| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229) | duet | chờ (4, 15) | |
-| 17 | 228f, 018f | Claude Code | chờ (15) | |
-| 18 | 230f | Claude Code | chờ (16, 17) | |
+| 15 | 228b trang Dữ liệu | duet | ✅ (story còn mở, đóng ở 228f) | adebd03b |
+| 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | ✅ (story còn mở, đóng ở 018f) | 926316cb |
+| 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
+| 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
+| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | ✅ (đóng 228 và 018) | 2c3e1c96 |
+| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | ✅ (story đóng) | 8ef36627 |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
 | 20 | 232f | Claude Code | chờ (19) | |
@@ -54,11 +56,25 @@ Mọi mục chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
-Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã đưa về nhánh chung và ghi vào mô tả PR #60 (user đồng ý 2027-01-01). Còn chờ user merge và deploy.
+Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
+Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Mục 18 cũng làm ở đó, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). **Chờ user**: merge PR #63. Đã gom "Có gì mới" của đợt 3 (`2027-01-01-app-data-cleanup`, phát hành). Sau đó duet làm mục 19 ở nhánh mới từ `main` khi PR #63 đã merge. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- Đợt `2027-01-01-app-data-cleanup` (đợt 3: 018, 228, 230): orchestrator chọn phát hành; 4 điểm.
+- 230f: thêm câu ở hộp xác nhận: "Issue chưa ai đọc vẫn có thể bị dọn: chưa đọc không phải lý do để giữ, trừ khi có người tự bấm Đánh dấu chưa đọc." (luật đã duyệt, hộp chưa nói).
+- 230f, từ dùng thử, chưa làm, chờ user chọn: danh sách issue sẽ dọn nằm cuối hộp, cửa sổ thấp phải cuộn mới thấy; issue được giữ chỉ có số, không có tên; danh sách Backlog không đánh dấu issue nào đã dọn; hộp issue đã dọn chưa nói trước là bản dịch cũng mất; Huỷ giảm số ngày thì ô vẫn giữ số vừa gõ; tắt khi chưa dọn gì vẫn nói "Nội dung đã dọn không tự quay lại".
+- 230f, để lại: tiêu đề hộp theo luật lúc mở hộp, admin khác vừa đổi thì có thể sai số cũ (server vẫn chặn xoá nhầm).
+- 230f: câu lỗi "Chưa lưu được" có thể đứng cạnh trạng thái đã lưu khi mất câu trả lời lúc tắt hay tăng ngày (trạng thái hiện đúng).
+- 230f: nâng trần bundle operations 227 → 234 (đo 233,4), phần lớn là câu chữ; CSS 37,9 trên trần 38, rất sát.
+- 230f: khác canvas epic: một hộp vừa xem trước vừa xác nhận; nhập số ngày (14–365) thay ba nút chọn; title trong danh sách mở trang issue của app ở tab mới, không mở GitHub; danh sách chia trang 100 dòng; Tắt thì không hỏi lại.
+- 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).
+- 018f: thêm nút "Tải nội dung mới" ở trang issue khi board tạm dừng; cư xử như dán URL, nên nội dung mới của issue đang mở vẫn báo cho mọi người như thường.
+- 018f: trang Tình trạng ghi board đang tạm dừng (ngoài AC). Chưa làm: trang Thêm project nói board đó "đang tạm dừng quét".
+- 228f, 018f: nâng trần bundle: admin 215, identity 181, operations 227 (đang 226,8, rất sát).
+- 228f, chưa làm, chờ user chọn: thứ lớn nhất có thể mang tên "Khác"; "Chưa thấy bản sao lưu nào" viết mờ, không có lối đi tiếp; đổi project đi từ trang Dữ liệu thì quay về trang Dữ liệu.
+- 018f, chưa làm, chờ user chọn: màn Đổi project không cho biết board đang tạm dừng; trang Tình trạng dùng chữ "Poll" và chỉ liệt kê board khi có từ 2 board, nên app một board không thấy dòng tạm dừng; câu "nhờ admin" không nói nhờ bằng cách nào; trang issue chưa tải nội dung không có hộp "có thể đã cũ"; nút ở hộp Gỡ xếp ngược với hộp Tạm dừng (có từ 120a).
+- 228f, 018f, ba lỗi nhỏ để lại: đọc số liệu hai lần khi mở lại trang Dữ liệu từ cache; hàng đứng ở "Chờ quét lại" tới khi mở lại trang, nếu đọc lại lỗi đúng lúc board được tạm dừng rồi quét lại ở nơi khác; huỷ hộp Quét lại khi admin khác vừa bật quét thì mất focus (mới đọc code, chưa dựng).
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
@@ -99,6 +115,49 @@ Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nh�
 
 ## User đã duyệt
 - 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
+231: user duyệt cả 7 điểm dưới đây (2027-01-01: "Giữ cả bảy", gồm việc không giữ thêm bản dịch để dành của issue vừa dọn). Đổi điểm nào thì phải hỏi lại.
+- 231: app không giữ lại bản dịch để dành của issue vừa dọn thêm một khoảng nào. Ai tải lại issue đó rồi bấm Dịch ngay, hay issue mở lại, thì AI phải dịch lại từ đầu, trừ title.
+- 231: "cũ" là AI dịch đã đủ số ngày của luật dọn, dùng chung số ngày với issue; đoạn vừa được dùng lại gần đây cũng không được giữ thêm.
+- 231: Ghim hay Quan tâm một issue không giữ bản để dành của nó trong bộ đệm. Bản dịch đang đọc được thì vẫn còn.
+- 231: xem trước chỉ cho biết bao nhiêu đoạn và bao nhiêu dung lượng, không có danh sách, vì bộ đệm không biết đoạn nào của issue nào. Hai con số đổi thì phải xem lại.
+- 231: ai đã bật dọn trước khi có 231 thì issue vẫn được dọn, bộ đệm thì chưa, tới khi xem trước lại.
+- 231: tính tròn ngày giờ VN, nên có đoạn được xoá muộn hơn tới gần một ngày, không bao giờ sớm hơn.
+- 231: issue mở lại thì app không dịch lại nội dung đang có bản dịch đúng, kể cả khi bản đó do model khác dịch.
+
+230, phần `b`: user duyệt cả 9 điểm dưới đây (2027-01-01: "Giữ cả chín", gồm việc giữ issue có người được nhắc tên hoặc đã comment). Đổi điểm nào thì phải hỏi lại.
+- 230: issue có người được nhắc tên hoặc đã comment cũng được giữ, không chỉ issue có người tự bấm Quan tâm. An toàn hơn, nhưng có thể làm số issue dọn được rất ít; xem trước nêu riêng con số này.
+- 230: Ghim, Quan tâm, đánh dấu chưa đọc của bất kỳ ai đều giữ issue, kể cả tài khoản đang khoá.
+- 230: issue đã đóng mà gần đây trên GitHub còn có người sửa hay comment thì chưa dọn.
+- 230: issue app không còn quét thì hỏi GitHub trước; GitHub nói còn mở (kể cả issue chỉ nằm ở cột Done) hoặc không đọc được thì không bao giờ dọn.
+- 230: title và bản dịch title luôn giữ, để danh sách và tìm kiếm không đổi.
+- 230: xác nhận xong là dọn ngay, rồi mỗi ngày một lượt. Hạ số ngày hay bật lại thì phải xem trước lại. Số ngày từ 14 đến 365.
+- 230: tải lại chỉ lấy bản gốc; ai bấm Dịch ngay thì trả lượt dịch theo luật có sẵn. Vừa tải lại hay vừa dịch thì issue được giữ thêm đủ số ngày đó.
+- 230: issue mở lại thì app tự lấy lại nội dung và dịch lại bằng key của app, không báo ai.
+- 230: việc dịch lỗi cũ của issue bị dọn thì bỏ luôn, không còn nằm ở hàng đợi.
+
+018, phần `b`: user duyệt cả 10 điểm dưới đây (2027-01-01: "Giữ cả mười"). Đổi điểm nào thì phải hỏi lại.
+- 018: ai được assign vào issue trong lúc board tạm dừng cũng không được báo khi quét lại; chỉ thấy issue ở tab Liên quan.
+- 018: quét lại thì dịch bù mọi thứ đã lỡ, không giới hạn số lượng; không toast, không chuông, không chưa đọc, và không có cả toast tóm tắt mà roadmap cũ định làm.
+- 018: chỉ admin tạm dừng được, kể cả board khai trong file cấu hình.
+- 018: bản dịch đang chờ lúc tạm dừng thì giữ lại, quét lại mới dịch; bản đang chạy thì chạy nốt. Dịch bù xếp sau mọi việc dịch khác.
+- 018: board tạm dừng vẫn mở issue bằng URL, tải nội dung, Dịch ngay được, và issue đó được dịch.
+- 018: issue nằm trên hai board thì theo board đang quét: vẫn dịch, vẫn báo, đóng hay mở cũng theo board đó.
+- 018: quét lại thì đếm 30 ngày không ai mở lại từ ngày bấm.
+- 018: member biết nội dung là của ngày nào, không biết ai tạm dừng; admin thấy tên.
+- 018: tạm dừng hết mọi board thì trang Tình trạng không báo quét lỗi hay quét trễ.
+- 018: vài trường hợp hiếm vẫn có thông báo sau khi quét lại (issue lỗi lẻ ở vòng quét bù), hoặc thiếu thông báo (issue mới có ở cả hai board đúng lúc board kia bị GitHub lỗi).
+
+228, phần `b`: user duyệt cả 9 điểm dưới đây (2027-01-01: "Giữ cả chín", gồm việc admin mở cũng tính là board có người mở). Đổi điểm nào thì phải hỏi lại.
+- 228: app lưu thêm board nào có người mở trong ngày nào, giữ 365 ngày; không lưu ai, không lưu giờ, không lưu issue. Board chỉ một người xem được thì vẫn suy ra được ngày người đó mở.
+- 228: "được mở" gồm mở Inbox hay Backlog của board, hoặc mở một issue nằm trên board. Admin mở cũng tính. Issue nằm trên nhiều board thì mọi board người đó xem được đều tính.
+- 228: 30 ngày không ai mở thì nêu, số này cố định. Chỉ đếm từ lúc 228f lên máy thật, nên 30 ngày đầu chưa nêu board nào; board mới thêm hoặc thêm lại thì đếm từ lần quét đầu.
+- 228: "board đang tốn gì" chỉ tính issue không nằm trên board khác đang theo dõi; dung lượng là cỡ chữ, hơi nhỏ hơn chỗ thật trên đĩa.
+- 228: dòng board không ai mở ở Cần xử lý chỉ "để biết", không cộng vào số ở menu.
+- 228: tốc độ tăng chỉ có cho cả app, không có cho từng loại dữ liệu; cần ít nhất 14 ngày số đo.
+- 228: "cần lo" khi ổ đĩa không đủ cho 12 tháng nữa (chừa 5 GB, tính cả các bản sao lưu cùng to ra), hoặc đã dưới 5 GB.
+- 228: dọn dữ liệu xong thì file không nhỏ lại, chỗ đó hiện là "chỗ trống" để app dùng lại.
+- 228 (sửa kèm): bước tính khi gỡ board nhanh hơn với board rất nhiều issue, kết quả như cũ.
 
 234, phần `b`: user duyệt cả 7 điểm dưới đây (2026-12-31: "Giữ cả bảy"). Đổi điểm nào thì phải hỏi lại.
 - 234: chỉ tính tin soạn từ nút Báo hoặc Soạn tin ở các trang vận hành. Tin gõ tay ở trang Nhắn tin không tính, dù nói về Jira.

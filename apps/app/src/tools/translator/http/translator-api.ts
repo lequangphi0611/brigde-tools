@@ -22,6 +22,8 @@ import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/applic
 import type { AddProjectInput, AddProjectResult, ProjectAdder } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelfGrantProjectResult, SelfGrantRequester } from "../contexts/tracking/application/self-grant-project.ts";
+import type { SetBoardScanResult } from "../contexts/tracking/application/set-board-scan.ts";
+import { boardScanInfo } from "../queries/project-info.ts";
 import type { SetProjectRestrictedResult } from "../contexts/tracking/application/set-project-restricted.ts";
 import type { SetMemberProjectOwnersResult } from "../contexts/tracking/application/set-member-project-owners.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
@@ -40,6 +42,7 @@ import type { TranslationRequester } from "../contexts/translation/domain/transl
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
 import type { RetryFailedResult } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { EnvironmentReport } from "../contexts/operations/domain/environment-report.ts";
+import { registerContentCleanupApi, type ContentCleanupApiDeps } from "./content-cleanup-api.ts";
 import { loadIssueResponse, openIssueResponse } from "./issue-load-response.ts";
 
 /** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
@@ -129,6 +132,10 @@ export interface TranslatorApiDeps {
    * in một dòng `[projects] RESTRICTED …` với người đặt `by`.
    */
   setProjectRestricted: (seq: number, restricted: boolean, by: number) => SetProjectRestrictedResult;
+  /** (018) Tạm dừng quét hoặc quét lại một board; quét lại thì nhánh thật đánh thức poller. */
+  setBoardScan: (seq: number, paused: boolean, by: number) => SetBoardScanResult;
+  /** (230) Dọn nội dung issue đã đóng: xem trước, bật, tắt. */
+  contentCleanup: ContentCleanupApiDeps;
   /**
    * (118, D-1) Danh sách owner cho phép member tự thêm board: `list` đọc (không log), `set` chuẩn hoá rồi thay toàn bộ (`SetMemberProjectOwners`,
    * nhánh thật in `[projects] MEMBER_OWNERS count=<n>`).
@@ -234,6 +241,8 @@ const addProjectBody = z.object({
 const selfGrantBody = z.object({ url: z.string().min(1).max(2000) }).strict();
 /** (119, D-8) `PUT /api/projects/:seq/restricted`: thân strict `{ restricted: boolean }`, trần byte nhỏ. */
 const restrictedBody = z.object({ restricted: z.boolean() }).strict();
+/** (018) `PUT /api/projects/:seq/scan`: thân strict, cùng trần byte. */
+const boardScanBody = z.object({ paused: z.boolean() }).strict();
 export const PROJECT_RESTRICTED_MAX_BODY_BYTES = 1024;
 
 /**
@@ -280,7 +289,7 @@ const emptyOrNoBody = async (c: Context): Promise<boolean> => {
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 39 route `/api/*` của translator (119: `POST /api/projects/self-grant` mức `scoped`, `PUT /api/projects/:seq/restricted` mức `write`; 120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 43 route `/api/*` của translator (230: ba route `/api/issue-cleanup*`; 018: `PUT /api/projects/:seq/scan` mức `write`; 119: `POST /api/projects/self-grant` mức `scoped`, `PUT /api/projects/:seq/restricted` mức `write`; 120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -683,6 +692,14 @@ export function registerTranslatorApi(
     const result = deps.setProjectRestricted(seq, body.data.restricted, requesterOf(c).userId);
     return result.kind === "ok" ? c.json({ seq: result.seq, restricted: result.restricted }) : c.json({ error: "project_not_found" }, 404);
   });
+  // (018, ADR-0088) Admin tạm dừng quét hoặc quét lại một board; gọi lặp vẫn 200.
+  api.route("PUT", "/api/projects/:seq/scan", { tool: "translator", access: "write", maxBodyBytes: PROJECT_RESTRICTED_MAX_BODY_BYTES, notUserAction: true }, async (c) => {
+    const body = boardScanBody.safeParse(await jsonBodyOf(c));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const seq = projectSeqOf(c);
+    const result = seq === null ? null : deps.setBoardScan(seq, body.data.paused, requesterOf(c).userId);
+    return result?.kind === "ok" ? c.json({ seq: result.seq, scan: boardScanInfo(result) }) : c.json({ error: "project_not_found" }, 404);
+  });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self", notUserAction: true }, async (c) => {
@@ -693,4 +710,5 @@ export function registerTranslatorApi(
     const { seq, title, owner, ownerType, number } = result.project;
     return c.json({ project: { seq, title, owner, ownerType, number } });
   });
+  registerContentCleanupApi(api, deps.contentCleanup, (c) => requesterOf(c).userId);
 }

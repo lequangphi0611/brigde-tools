@@ -98,6 +98,7 @@ const LABELS: Readonly<Record<string, string>> = {
   "backup_failed:busy": "Sao lưu hỏng vì dữ liệu đang bận",
   "backup_failed:corrupt": "Sao lưu hỏng vì file dữ liệu bị lỗi",
   backup_failed: "Sao lưu không được",
+  cleanup_failed: "App không dọn được dữ liệu cũ",
   toast_failed: "Không hiện được thông báo Windows",
   notice_failed: "Không hiện được thông báo trên máy chạy app",
   poll_failed: POLL,

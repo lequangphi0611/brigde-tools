@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin bấm \"Tạm dừng quét\" ở trang Dữ liệu để app thôi lấy nội dung mới và tự dịch board đó; dữ liệu vẫn giữ nguyên."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ Inbox và Backlog ghi rõ board nào đang tạm dừng quét từ ngày nào, để bạn biết nội dung trong danh sách có thể đã cũ."
+    }
+  ]
+}

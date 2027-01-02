@@ -308,3 +308,24 @@ describe("đã báo, đã hỏi (234)", () => {
     expect(row(stuck([who("hoa", at("10:05"))], ["an"])).why).toContain("lần cuối lúc 09:10, đã hỏi lúc 10:05.");
   });
 });
+
+describe("dòng board không ai mở (228)", () => {
+  const board = (seq: number, title: string | null, idleDays = 38, lastOpenedOn: string | null = "2026-11-22") => ({ seq, title, owner: "fake", number: seq, idleDays, lastOpenedOn });
+  const item = (...boards: ReturnType<typeof board>[]): AttentionItemDto => ({ id: "idle_board", kind: "idle_board", level: "info", idleAfterDays: 30, boards });
+
+  it("một board", () => {
+    expect(row(item(board(2, "Portal cũ")))).toMatchObject({
+      title: "Board Portal cũ không ai mở quá 30 ngày",
+      todo: "App vẫn quét và dịch board này. Không cần nữa thì tạm dừng quét hoặc gỡ.",
+      why: "Lần mở cuối: Portal cũ 38 ngày trước.",
+      links: [{ label: "Mở trang Dữ liệu", to: "/admin/data" }],
+    });
+  });
+  it("hai board, board chưa ai mở; quá ba board thì đếm phần còn lại", () => {
+    expect(row(item(board(2, "Portal cũ"), board(3, null, 35, null)))).toMatchObject({
+      title: "2 board không ai mở quá 30 ngày: Portal cũ, fake/3",
+      why: "Lần mở cuối: Portal cũ 38 ngày trước; fake/3 chưa ai mở trong 35 ngày qua.",
+    });
+    expect(row(item(...["a", "b", "c", "d", "e"].map((name, i) => board(i + 1, name)))).title).toBe("5 board không ai mở quá 30 ngày: a, b, c và 2 board khác");
+  });
+});

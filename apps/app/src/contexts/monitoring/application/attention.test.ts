@@ -6,6 +6,7 @@ import { DEFAULT_SPEED_THRESHOLDS } from "../domain/bottleneck.ts";
 import { AttentionBoard, COUNT_MAX_AGE_MS, GetAttention, type AttentionItem } from "./attention.ts";
 import type { BackupFailure } from "./backup-health.port.ts";
 import type { AffectedPerson, ErrorGroup, ErrorOverview, RepeatedError } from "./error-overview.ts";
+import type { IdleBoard } from "./idle-boards.port.ts";
 import type { MachinePeriod, ServiceSpeed, SlowRoute, SpeedOverview } from "./speed-overview.ts";
 import type { PersonUsage, UsageOverview } from "./usage-overview.ts";
 
@@ -16,7 +17,7 @@ const [an, binh, hoa] = [person(1, "an-pham"), person(2, "Binh-do"), person(3, "
 
 const PERIOD: MachinePeriod = { from: TODAY, to: TODAY, measuredDays: 1, users: 0, together: 0, cpuPercent: null, cpuPeakAt: null, cpuUsualPercent: null, ramBytes: null, appRamBytes: null, ramTotalBytes: null, diskFreeBytes: 200e9, diskTotalBytes: 256e9 };
 const QUIET_APP: SpeedOverview["app"] = { over: false, days: [{ day: TODAY, requests: 100, slow: 1, percent: 1, over: false, longestStallMs: null, stalls: 0 }], routes: [], moreRoutes: 0 };
-const QUIET_QUEUE: SpeedOverview["queue"] = { over: false, paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, days: [] };
+const QUIET_QUEUE: SpeedOverview["queue"] = { over: false, paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, idleBoards: [], days: [] };
 const jira = (over: Partial<ServiceSpeed> = {}): ServiceSpeed => ({
   service: "jira", attention: true, over: true, now: { from: at("16:00"), calls: 100, failed: 60, limited: 0, percent: 60, averageMs: 400, longestMs: 900 }, days: [],
   outage: { service: "jira", from: at("16:20"), to: at("16:55"), ongoing: true, failures: 60, unattributed: 0, codes: [], directPeople: 2, people: [{ ...an, toldAt: null }, { ...hoa, toldAt: null }], told: [] },
@@ -31,6 +32,7 @@ let speed: SpeedOverview;
 let errors: ErrorOverview;
 let people: PersonUsage[];
 let failure: BackupFailure | null;
+let idleBoards: IdleBoard[];
 let clock: ControllableClock;
 let reads: number;
 let attention: GetAttention;
@@ -41,11 +43,12 @@ beforeEach(() => {
   errors = { today: TODAY, total: 0, weekTotal: 0, repeated: [], sources: [], outages: [], hours: [], incomplete: false };
   people = [];
   failure = null;
+  idleBoards = [];
   reads = 0;
   clock = new ControllableClock();
   clock.set(at("17:00"));
   const usageView = (): UsageOverview => ({ today: TODAY, countedSince: TODAY, thresholds: { startDays: 7, idleDays: 30 }, regularDays: 10, tools: [], people });
-  attention = new GetAttention({ speed: { execute: () => (reads++, speed) }, errors: { execute: () => errors }, usage: { execute: usageView }, backup: { failure: () => failure }, clock });
+  attention = new GetAttention({ speed: { execute: () => (reads++, speed) }, errors: { execute: () => errors }, usage: { execute: usageView }, backup: { failure: () => failure }, boards: { list: () => ({ countedSince: TODAY, idleAfterDays: 30, idle: idleBoards }) }, clock });
 });
 
 describe("GetAttention (227)", () => {
@@ -133,6 +136,18 @@ describe("GetAttention (227)", () => {
     expect(read()).toEqual([{ id: "app_slow", kind: "app_slow", level: "info", over: false, percent: 1, slowMs: 2_000, slowPercent: 5, routes: [route("GET /a", true)] }]);
     speed = { ...speed, app: { ...speed.app, routes: [route("GET /b", false)] } };
     expect(read()).toEqual([]);
+  });
+
+  it("228 AC-8 board không ai mở: một dòng để biết ở cuối, không tính vào số", () => {
+    const board: IdleBoard = { seq: 2, title: "Portal cũ", owner: "acme", number: 7, removable: true, lastOpenedOn: "2026-11-26" as VnDate, idleDays: 34 };
+    idleBoards = [board, { ...board, seq: 3, title: null, lastOpenedOn: null, idleDays: 31 }];
+    people = [usage(1, "an-pham", { group: "idle", lastUsedDaysAgo: 40 })];
+    const view = attention.execute();
+    expect([view.count, view.severe, view.items.map((i) => i.id)]).toEqual([0, 0, ["idle", "idle_board"]]);
+    expect(view.items[1]).toEqual({
+      id: "idle_board", kind: "idle_board", level: "info", idleAfterDays: 30,
+      boards: [{ seq: 2, title: "Portal cũ", owner: "acme", number: 7, lastOpenedOn: "2026-11-26", idleDays: 34 }, { seq: 3, title: null, owner: "acme", number: 7, lastOpenedOn: null, idleDays: 31 }],
+    });
   });
 
   it("người chưa bắt đầu và lâu không dùng lấy đúng nhóm của trang Mức sử dụng", () => {

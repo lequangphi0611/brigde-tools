@@ -4,6 +4,7 @@ import type { ViewerId } from "../../../shared/viewer.ts";
 import type { ProjectActivitySeen } from "../contexts/tracking/application/project-activity-seen.port.ts";
 import type { ProjectAudience } from "../contexts/tracking/application/project-audience.port.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
+import { boardScanInfo, type BoardScanInfo } from "./project-info.ts";
 import type { ProjectSource } from "../contexts/tracking/domain/issue.ts";
 import { isAfter } from "../contexts/tracking/domain/timestamps.ts";
 
@@ -30,6 +31,8 @@ export interface ProjectManageRow {
   readonly source: ProjectSource;
   /** (119) "Board hạn chế": member không tự cấp được. */
   readonly restricted: boolean;
+  /** (018) `pausedBy`: tên admin tạm dừng; `null` khi đang quét hoặc tài khoản không còn. */
+  readonly scan: BoardScanInfo & { readonly pausedBy: string | null };
   /** Số member được xem board (hàng quyền board, kể cả tài khoản đang khoá). */
   readonly memberCount: number;
   /** Mục `added` (nếu có người thêm) trước, rồi mọi mục `self_granted` theo `at` tăng dần (119). Rỗng khi không có mục nào. */
@@ -77,7 +80,7 @@ export class ProjectManageQuery {
           [...(p.addedBy ? [{ kind: "added" as const, ...p.addedBy }] : []), ...(selfGrants.get(p.id) ?? []).map((g) => ({ kind: "self_granted" as const, ...g }))],
         ]),
       );
-      const names = audience.usernamesOf([...new Set([...entries.values()].flat().map((e) => e.userId))]);
+      const names = audience.usernamesOf([...new Set([...[...entries.values()].flat().map((e) => e.userId), ...projects.flatMap((p) => p.scan.pausedBy ?? [])])]);
       const rows = projects.map((p): ProjectManageRow => {
         const activity = (entries.get(p.id) ?? []).map(
           (e): ProjectActivityItem => ({
@@ -96,6 +99,7 @@ export class ProjectManageQuery {
           number: p.number,
           source: p.source,
           restricted: p.restricted,
+          scan: { ...boardScanInfo(p), pausedBy: p.scan.pausedBy === null ? null : (names.get(p.scan.pausedBy) ?? null) },
           memberCount: viewers.get(p.id)?.memberIds.length ?? 0,
           activity,
         };

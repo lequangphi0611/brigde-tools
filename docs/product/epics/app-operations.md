@@ -127,7 +127,7 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 - 222: (đã chốt) CPU, RAM, ổ đĩa đọc được bằng API có sẵn của Node, không thêm dependency. Trên macOS số RAM đang dùng có thể cao hơn thực tế.
 - 223: (đã chốt) tin "Thông tin" nằm ở mục Tin nhắn của nền tảng, mọi tài khoản đều có; chuông vẫn chỉ của translator.
 - 233: (đã chốt) tin biến mất với mọi người nhận, kể cả người đã đọc, không để lại dòng nào; mục Đã gửi giữ nội dung, ai thu hồi, lúc nào và ai đã kịp đọc; admin nào cũng thu hồi được.
-- 230: "Tải lại" issue đã dọn dùng lại `LoadIssueOnDemand` được không, và ai trả lượt dịch.
+- 230: (đã chốt) "Tải lại" dùng lại `LoadIssueOnDemand.load`, không tự dịch; người bấm Dịch ngay trả theo luật có sẵn (key của họ, không có thì key của app). Issue mở lại thì app tự dịch bù và trả.
 
 ## 9. Kết quả thử bản thiết kế (2026-12-29)
 

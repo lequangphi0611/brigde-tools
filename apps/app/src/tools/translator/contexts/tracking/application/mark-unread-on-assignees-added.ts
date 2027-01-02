@@ -13,7 +13,7 @@ export class MarkUnreadOnAssigneesAdded {
   constructor(
     private readonly deps: {
       repository: Pick<TrackingRepository, "getReadMark" | "saveReadMark">;
-      owners: GitHubLoginOwners;
+      owners: Pick<GitHubLoginOwners, "matchedViewersOf">;
     },
   ) {}
 

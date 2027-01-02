@@ -119,6 +119,7 @@ Hành vi chi tiết (phím, vị trí, thời gian mở): tài liệu tra cứu,
 | `TruncatedText` | chữ dài hiện một dòng cắt "…", toàn văn trong tooltip |
 | `Switch` | công tắc bật/tắt (`role="switch"`), đặt trong `label`; dòng trạng thái có chữ do nơi dùng lo |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral` / `accent`, luôn có chữ |
+| `ResultLine` | câu kết quả của thao tác vừa xong trong khối: dấu tích + chữ, `role="status"` |
 | `More` | phần thu lại (`<details>`) cho việc ít dùng hoặc lời giải thích dài |
 | `TextControl.module.css` | dáng chung của ô nhập, ô chọn, textarea: `composes` `control` / `compact` / `area`, chỉ thêm phần riêng |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |

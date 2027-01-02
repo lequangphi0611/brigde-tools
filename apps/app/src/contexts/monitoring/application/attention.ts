@@ -5,6 +5,7 @@ import type { AppErrorKind } from "../domain/app-error.ts";
 import { APP_ERROR_MIN, backupLevel, DISK_LOOK_BYTES, diskLevel, isIgnoredAppError, isSevereOutage, type AttentionLevel } from "../domain/attention.ts";
 import type { BackupFailure, BackupHealth } from "./backup-health.port.ts";
 import type { AffectedPerson, ErrorGroup, ErrorOverview, GetErrorOverview, OutageView } from "./error-overview.ts";
+import type { IdleBoard, IdleBoardList, IdleBoards } from "./idle-boards.port.ts";
 import type { GetSpeedOverview, ServiceSpeed, SlowRoute, SpeedOverview } from "./speed-overview.ts";
 import type { GetUsageOverview, UsageOverview } from "./usage-overview.ts";
 
@@ -81,7 +82,13 @@ export interface IdleItem extends Item<"idle"> {
   readonly people: readonly { readonly person: AffectedPerson; readonly lastUsedDaysAgo: number | null }[];
 }
 
-export type AttentionItem = ServiceItem | DiskItem | BackupItem | StuckItem | QueueItem | AppSlowItem | AppErrorItem | NotStartedItem | IdleItem;
+/** Board app vẫn quét mà lâu không ai mở (228). Chỉ gợi ý: admin có thể cố ý giữ board, nên không tính vào số ở menu. */
+export interface IdleBoardItem extends Item<"idle_board"> {
+  readonly idleAfterDays: number;
+  readonly boards: readonly Omit<IdleBoard, "removable">[];
+}
+
+export type AttentionItem = ServiceItem | DiskItem | BackupItem | StuckItem | QueueItem | AppSlowItem | AppErrorItem | NotStartedItem | IdleItem | IdleBoardItem;
 /** Các loại có thể thành việc nặng. */
 export type SevereCandidate = ServiceItem | DiskItem | BackupItem;
 
@@ -175,6 +182,12 @@ function usageItemsOf({ people, thresholds }: UsageOverview): (NotStartedItem | 
   ];
 }
 
+function idleBoardItemOf({ idle, idleAfterDays }: IdleBoardList): IdleBoardItem | null {
+  if (idle.length === 0) return null;
+  const boards = idle.map(({ seq, title, owner, number, lastOpenedOn, idleDays }) => ({ seq, title, owner, number, lastOpenedOn, idleDays }));
+  return { id: "idle_board", kind: "idle_board", level: "info", idleAfterDays, boards };
+}
+
 const LEVELS: readonly AttentionLevel[] = ["now", "look", "info"];
 
 export interface GetAttentionDeps {
@@ -182,11 +195,12 @@ export interface GetAttentionDeps {
   readonly errors: Pick<GetErrorOverview, "execute">;
   readonly usage: Pick<GetUsageOverview, "execute">;
   readonly backup: BackupHealth;
+  readonly boards: Pick<IdleBoards, "list">;
   readonly clock: Clock;
 }
 
 /**
- * Việc đang cần admin quyết (227, spec mục Luật): gom kết quả của trang Mức sử dụng, Lỗi, Tốc độ và tình trạng sao lưu. Không đo gì thêm, nên không nói
+ * Việc đang cần admin quyết (227, spec mục Luật): gom kết quả của trang Mức sử dụng, Lỗi, Tốc độ, tình trạng sao lưu và board không ai mở (228). Không đo gì thêm, nên không nói
  * khác các trang đó. Mỗi use case con tự mở transaction: chỉ gọi khi không ở trong transaction nào.
  */
 export class GetAttention {
@@ -208,6 +222,7 @@ export class GetAttention {
       ...present(appSlowItemOf(speed)),
       ...present(appErrorItemOf(errors)),
       ...usageItemsOf(usage),
+      ...present(idleBoardItemOf(this.deps.boards.list())),
     ];
     const items = LEVELS.flatMap((level) => all.filter((i) => i.level === level));
     return { today: speed.today, checkedAt: now.toISOString(), count: items.filter((i) => i.level !== "info").length, severe: items.filter((i) => i.level === "now").length, items };

@@ -26,12 +26,13 @@ export type PollFailureCause =
 
 /**
  * Báo cáo chu kỳ (JSON được; trả qua `POST /__test__/poll`). 120a (ADR-0056 QĐ 4): `SKIP` = project bị gỡ/bỏ trong lúc chu kỳ chờ
- * GitHub, pha ghi không ghi gì; không phải lỗi, không có `ProjectPollRecord`.
+ * GitHub, pha ghi không ghi gì; không phải lỗi, không có `ProjectPollRecord`. 018: `paused` = vừa bị tạm dừng quét, xử lý như vậy; `catchUp` = vòng
+ * quét bù sau khi quét lại.
  */
 export type PollReport =
-  | { readonly status: "BASELINE" | "OK" | "PARTIAL"; readonly stats: PollStats; readonly warn?: PollWarning; readonly ms: number }
+  | { readonly status: "BASELINE" | "OK" | "PARTIAL"; readonly stats: PollStats; readonly warn?: PollWarning; readonly catchUp?: true; readonly ms: number }
   | { readonly status: "FAIL"; readonly cause: PollFailureCause; readonly ms?: number }
-  | { readonly status: "SKIP"; readonly reason: "removed"; readonly ms: number };
+  | { readonly status: "SKIP"; readonly reason: "removed" | "paused"; readonly ms: number };
 
 /** Kết quả chu kỳ của một project trong một vòng (013a). `finishedAt` = lúc chu kỳ của project đó xong (ISO, từ `Clock`). */
 export interface ProjectPollReport {

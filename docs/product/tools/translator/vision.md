@@ -29,7 +29,7 @@ Sau MVP (approved 2026-12-05): epic nền tảng chia sẻ (đăng nhập, quy�
 
 ## Câu hỏi mở (chưa chốt)
 
-- [ ] Tạm dừng toàn cục vẫn dịch nền? Listen lại project gom một toast tóm tắt?
+- [ ] Tạm dừng toàn cục vẫn dịch nền? ~~Listen lại project gom một toast tóm tắt?~~ (018: quét lại một board không báo gì)
 - [x] github.com hay GHES? → **GHES**, hostname qua biến môi trường `GH_HOST` (gh CLI tự dùng; adapter chỉ cần truyền env xuống process `gh`).
 - [ ] Chia sẻ chỉ xem + đăng nhập (sau MVP): bind ra ngoài `127.0.0.1` và cho máy khác xem nội dung issue công ty cần đối chiếu chính sách dữ liệu công ty (ràng buộc M0 "không mang dữ liệu công ty ra ngoài"). Khi làm: vẫn giữ kiểm `Host`, mở rộng allowlist cùng lúc với auth (ADR-0014).
 - [ ] Nhiều tool trong "Bridge Tools": router và cấu trúc thư mục theo tool (vd. `/<tool>/…`, `apps/app/src/tools/<tool>/`?), cơ chế đăng ký tool vào sidebar. Chưa làm (YAGNI) tới khi có tool thứ hai; 008 chỉ có shell tối thiểu với một tool, route hiện tại `/` và `/issues/:id` giữ nguyên.

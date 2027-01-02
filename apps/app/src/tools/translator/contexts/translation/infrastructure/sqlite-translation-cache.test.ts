@@ -56,3 +56,27 @@ describe("AC-15 bảng translation", () => {
     expect(db.schemaVersion()).toBe(loadMigrations().length);
   });
 });
+
+describe("231 xem và xoá phần cũ", () => {
+  it("cũ = lần dịch gần nhất trước mốc; chỉ xoá khoá đã cho, không xoá đoạn không cũ; đếm byte UTF-8", async () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const clock = new ControllableClock();
+    const cache = new SqliteTranslationCache(db, clock);
+    const store = async (iso: string, sourceHash: string, configuredModel = "", text = "dịch") => {
+      clock.set(iso);
+      await cache.store([{ key: { ...key, sourceHash, configuredModel }, value: { text, model: null } }]);
+    };
+    const before = "2026-03-01T00:00:00.000Z";
+    expect([cache.sizeOfOlder(before), cache.listOlder(before), cache.deleteOlder([], before)]).toEqual([{ entries: 0, bytes: 0 }, [], { entries: 0, bytes: 0 }]);
+    await store("2026-02-01T00:00:00Z", "a");
+    await store("2026-02-01T00:00:00Z", "a", "sonnet");
+    await store("2026-03-01T00:00:00Z", "a", "opus");
+    await store("2026-02-28T23:59:59.999Z", "b");
+    await store("2026-02-01T00:00:00Z", "c");
+    await store("2026-03-02T00:00:00Z", "c");
+    const bytes = Buffer.byteLength("dịch");
+    expect([cache.sizeOfOlder(before), cache.listOlder(before).sort()]).toEqual([{ entries: 3, bytes: 3 * bytes }, ["a", "b"]]);
+    expect(cache.deleteOlder(["a", "c", "khong-co"], before)).toEqual({ entries: 2, bytes: 2 * bytes });
+    expect(db.raw.prepare("SELECT source_hash h, configured_model m FROM translation ORDER BY h, m").all().map((r) => ({ ...r }))).toEqual([{ h: "a", m: "opus" }, { h: "b", m: "" }, { h: "c", m: "" }]);
+  });
+});

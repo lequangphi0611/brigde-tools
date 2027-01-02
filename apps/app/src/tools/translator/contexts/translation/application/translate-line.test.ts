@@ -13,6 +13,7 @@ describe("AC-23 dòng log chỉ có mã và số", () => {
     [{ kind: "wait", jobId: 21, reason: "not_configured", nextSec: 1800 }, "[translate] WAIT job=21 reason=not_configured next=1800s"],
     [{ kind: "skip", jobId: 22, reason: "closed" }, "[translate] SKIP job=22 reason=closed"],
     [{ kind: "skip", jobId: 23, reason: "unlistened" }, "[translate] SKIP job=23 reason=unlistened"],
+    [{ kind: "skip", jobId: 23, reason: "translated" }, "[translate] SKIP job=23 reason=translated"],
     // 116 (D-5): dòng có job nối requester=<userId>|- (SKIP không có provider/key: chưa chọn engine); mã lỗi key.
     [{ kind: "skip", jobId: 24, reason: "missing", requester: 7 }, "[translate] SKIP job=24 reason=missing requester=7"],
     [{ kind: "skip", jobId: 25, reason: "closed", requester: null }, "[translate] SKIP job=25 reason=closed requester=-"],

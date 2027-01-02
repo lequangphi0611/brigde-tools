@@ -23,6 +23,7 @@ export const ROUTE_USAGE: Readonly<Record<string, UsageTool | null>> = {
   "/admin/errors": null,
   "/admin/errors/$userId": null,
   "/admin/speed": null,
+  "/admin/data": null,
   "/": "translator",
   "/onboarding": "translator",
   "/backlog": "translator",
@@ -52,6 +53,8 @@ export interface Screen {
   readonly tool: UsageTool;
   readonly path: string;
   readonly issue?: string;
+  /** Board người xem đang mở ở Inbox, Backlog (228): số board, hoặc board đang xem của họ. */
+  readonly board?: "viewing" | number;
 }
 
 export interface ScreenMatch {
@@ -59,6 +62,7 @@ export interface ScreenMatch {
   readonly pathname: string;
   readonly status: string;
   readonly search: unknown;
+  readonly params?: unknown;
 }
 
 /** Router khớp route không phân biệt hoa thường và mã hoá lại param, nên `/TODO` hay `/issues/I_x==` khác chuỗi với match của nó. */
@@ -82,8 +86,25 @@ export function screenOf(pathname: string, matches: readonly ScreenMatch[]): Scr
   if (leaf === undefined || !samePath(leaf.pathname, pathname) || matches.some((m) => m.status !== "success")) return null;
   const tool = ROUTE_USAGE[leaf.routeId];
   if (!tool) return null;
-  const issue = (leaf.search as { issue?: unknown }).issue;
-  return { tool, path: pathname, ...(typeof issue === "string" ? { issue } : {}) };
+  const search = leaf.search as { issue?: unknown; project?: unknown };
+  const issue = leaf.routeId === "/issues/$id" ? (leaf.params as { id?: unknown } | undefined)?.id : search.issue;
+  const board = BOARD_ROUTES.has(leaf.routeId) ? (typeof search.project === "number" ? search.project : "viewing") : undefined;
+  return { tool, path: pathname, ...(typeof issue === "string" ? { issue } : {}), ...(board === undefined ? {} : { board }) };
+}
+
+/** Màn hiện danh sách của một board (228). Hàng đợi, Tình trạng, Project không phải là mở board. */
+const BOARD_ROUTES: ReadonlySet<string> = new Set(["/", "/backlog"]);
+/** Trần của `POST /api/usage`: id issue dài quá hay thân quá lớn thì server từ chối cả request, mất luôn lượt mở. */
+const MAX_ISSUE_ID = 150;
+const MAX_BODY_BYTES = 256;
+
+/** Thân `POST /api/usage`: lượt mở của tool, kèm board và issue để server đánh dấu board được mở (228, chỉ translator có board). */
+export function usageBody({ tool, board, issue }: Screen): string {
+  if (tool !== "translator") return JSON.stringify({ tool });
+  const base = { tool, ...(board === undefined ? {} : { board }) };
+  if (issue === undefined || issue === "" || issue.length > MAX_ISSUE_ID) return JSON.stringify(base);
+  const full = JSON.stringify({ ...base, issue });
+  return new TextEncoder().encode(full).length > MAX_BODY_BYTES ? JSON.stringify(base) : full;
 }
 
 export interface PageState {

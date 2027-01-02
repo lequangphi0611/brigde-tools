@@ -41,7 +41,7 @@ const enqueue = (id: string, reason: "new_issue" | "new_comment" | "edited", at:
 
 describe("QueueQuery (006b)", () => {
   it("rỗng", () => {
-    expect(query.get()).toEqual({ paused: false, running: [], waiting: [], failed: [] });
+    expect(query.get()).toEqual({ paused: false, running: [], waiting: [], failed: [], held: 0 });
   });
 
   it("ba nhóm, thứ tự worker sẽ lấy, trường của hàng", () => {

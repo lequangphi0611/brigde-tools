@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconKey, IconFolder, IconLink, IconNavFlag, IconSend, IconShield, IconSpeed, IconUsage, IconUsers, IconWarn } from "../../shared/ui/Icons.tsx";
+import { IconData, IconKey, IconFolder, IconLink, IconNavFlag, IconSend, IconShield, IconSpeed, IconUsage, IconUsers, IconWarn } from "../../shared/ui/Icons.tsx";
 import { useAttentionBadge } from "../operations/attention/use-attention-badge.ts";
 import { useProjectsNewBadge } from "./projects/use-project-manage.ts";
 
@@ -24,6 +24,7 @@ export const adminTool: ToolDefinition = {
     { label: "Mức sử dụng", icon: IconUsage, to: "/admin/usage", testId: "nav-usage", activeOn: ["/admin/usage"], section: "ops" },
     { label: "Lỗi", icon: IconNavError, to: "/admin/errors", testId: "nav-errors", activeOn: ["/admin/errors", "/admin/errors/$userId"], section: "ops" },
     { label: "Tốc độ", icon: IconSpeed, to: "/admin/speed", testId: "nav-speed", activeOn: ["/admin/speed"], section: "ops" },
+    { label: "Dữ liệu", icon: IconData, to: "/admin/data", testId: "nav-data", activeOn: ["/admin/data"], section: "ops" },
     { label: "Nhắn tin", icon: IconSend, to: "/admin/messages", testId: "nav-messages", activeOn: ["/admin/messages"], section: "ops" },
   ],
 };

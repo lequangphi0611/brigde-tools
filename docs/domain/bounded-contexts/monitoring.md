@@ -1,10 +1,10 @@
-# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225, 226, 227, 234)
+# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225, 226, 227, 228, 234)
 
 Vị trí: `apps/app/src/contexts/monitoring/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0086-operations-metrics.md`. Epic: `docs/product/epics/app-operations.md`.
 
 Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Gồm lượt dùng (220), lỗi (221), tốc độ và máy (222).
 
-Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225); hàng đợi dịch hỏi qua port `TranslateQueue` (226); tình trạng sao lưu qua `BackupHealth`, thông báo trên máy qua `MachineNotifier` (227); tin đã báo về sự cố hay lỗi qua `ToldLog` (234).
+Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225); hàng đợi dịch hỏi qua port `TranslateQueue` (226); tình trạng sao lưu qua `BackupHealth`, thông báo trên máy qua `MachineNotifier` (227); tin đã báo về sự cố hay lỗi qua `ToldLog` (234); board không ai mở qua `IdleBoards`, cỡ DB qua `StorageSizes` ở `shared/ports` (228).
 
 ## Model
 - `Use { userId, tool, kind }`: một lượt dùng, `open` (web báo mở màn hình) hoặc `action` (route ghi 2xx, server đếm).
@@ -19,6 +19,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `SpeedThresholds` (226): bốn ngưỡng nghẽn. Vượt ngưỡng hay không được tính lúc đọc (`domain/bottleneck.ts`), không lưu. Luật đầy đủ: `docs/features/226-speed-page/spec.md`.
 - `Outage` (225): sự cố hệ ngoài, suy ra từ `ErrorEvent` lúc đọc, không lưu. Luật đầy đủ: `docs/features/225-errors-page/spec.md`.
 - `ToldMessage` (234): một tin admin đã gửi về một sự cố hoặc một mã lỗi. Khớp với `Outage` theo khoảng giờ lúc đọc (`domain/told.ts`). Luật đầy đủ: `docs/features/234-told-already/spec.md`.
+- `KindSize`, `DataGrowth` (228): cỡ từng loại dữ liệu lúc này, và DB lớn thêm bao nhiêu mỗi 30 ngày. Tính lúc đọc, không lưu. Luật đầy đủ: `docs/features/228-data-page/spec.md`.
 - `AttentionItem` (227): một việc cần admin quyết, có mức `now` (việc nặng), `look`, `info`. Suy ra lúc đọc, không lưu, không có trạng thái "đã xong". Luật đầy đủ: `docs/features/227-attention-page/spec.md`.
 - `SpeedSeries { kind, tool, name }` (222): một chuỗi số đo thời gian. `kind`: `request` (route, đã trừ lúc chờ hệ ngoài), `external` (lần gọi GitHub, Jira, Slack, AI), `wait` (`translate` job dịch chờ tới lượt, `stall` cả app đứng).
 - `SpeedTotals { count, failed, limited, totalMs, maxMs, slower }`: số đo gộp; `slower` đếm số lần chậm hơn từng mốc của `SLOW_MARKS_MS`. `SpeedHour`, `SpeedDay`: gộp theo giờ và theo ngày VN.
@@ -56,7 +57,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `GetAttention` (227): gom kết quả của `GetSpeedOverview`, `GetErrorOverview`, `GetUsageOverview` và `BackupHealth` thành danh sách việc. `AttentionBoard` giữ số ở menu 2 phút. Route `GET /api/admin/attention`, `GET /api/admin/attention/count` (`apps/app/src/server/monitoring/attention-api.ts`).
 - `NotifySevere` (227): báo việc nặng trên máy chạy app, `MeasureMachine` gọi sau mỗi nhịp. Dấu đã báo ở `SettingStore`, khoá `monitoring.severeNotices`.
 
-Dung lượng DB chưa có use case đọc: 228 thêm.
+- `GetDataOverview` (228): loại nào chiếm chỗ, tốc độ tăng, ổ đĩa còn đủ bao lâu, board không ai mở. Route `GET /api/admin/data` (`apps/app/src/server/monitoring/data-overview-api.ts`).
 
 ## Lưu trữ
 Bảng `usage_day`, `usage_peak` (migration `0053-usage-counts.sql`), port `UsageRepository`. Bảng `error_event`, `error_day` (migration `0054-error-log.sql`), port `ErrorLogRepository`. Bảng `speed_hour`, `speed_day`, `machine_day` (migration `0055-speed-machine.sql`), port `SpeedRepository`.

@@ -1,3 +1,4 @@
+import type { BoardScanDto } from "../../shared/board-scan.ts";
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 
 /** DTO khai báo lại từ `GET /api/status` (khớp `StatusView` phía server; web không import server). */
@@ -43,6 +44,8 @@ export interface PollProjectDto {
   readonly owner: string;
   readonly ownerType: "org" | "user";
   readonly number: number;
+  /** (018) Trạng thái quét; vắng ở server cũ. */
+  readonly scan?: BoardScanDto;
   readonly last: { readonly finishedAt: string; readonly status: PollStatusDto; readonly reason?: string } | null;
 }
 

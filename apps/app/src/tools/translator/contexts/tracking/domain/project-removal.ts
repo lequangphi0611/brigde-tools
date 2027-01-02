@@ -65,25 +65,24 @@ type PlanBoard = Pick<IssueBoard, "projectId" | "issueId" | "closed" | "onBoard"
  * project đang theo dõi. Thứ tự issue theo lần xuất hiện đầu trong `boards`.
  */
 export function removalPlan(projectId: string, boards: readonly PlanBoard[]): RemovalPlan {
-  const issueIds: string[] = [];
-  const seen = new Set<string>();
+  const issueIds = new Set<string>();
+  const others = new Map<string, PlanBoard[]>();
   for (const b of boards) {
-    if (b.projectId !== projectId || seen.has(b.issueId)) continue;
-    seen.add(b.issueId);
-    issueIds.push(b.issueId);
+    if (b.projectId === projectId) issueIds.add(b.issueId);
+    else if (b.projectActive) others.set(b.issueId, [...(others.get(b.issueId) ?? []), b]);
   }
   const purge: string[] = [];
   const keep: KeptIssue[] = [];
   for (const issueId of issueIds) {
-    const remaining = boards.filter((b) => b.issueId === issueId && b.projectId !== projectId && b.projectActive);
+    const remaining = others.get(issueId) ?? [];
     if (remaining.length === 0) {
       purge.push(issueId);
       continue;
     }
     const counted = remaining.filter((b) => b.onBoard);
     const basis = counted.length > 0 ? counted : remaining;
-    const [first, ...others] = basis as [PlanBoard, ...PlanBoard[]];
-    keep.push({ issueId, closed: effectiveClosed(first.closed, others) });
+    const [first, ...rest] = basis as [PlanBoard, ...PlanBoard[]];
+    keep.push({ issueId, closed: effectiveClosed(first.closed, rest) });
   }
   return { purge, keep };
 }

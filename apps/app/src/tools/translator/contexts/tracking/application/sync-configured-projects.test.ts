@@ -102,7 +102,7 @@ describe("SyncConfiguredProjects (013a AC-3)", () => {
     expect(sync.run([])).toEqual({ active: 0, added: 0, updated: 0, removed: 2 });
     expect(new SqliteConfiguredProjects(repo).list()).toEqual([]);
     sync.run([p(2, ["Done"])]);
-    expect(new SqliteConfiguredProjects(repo).list()).toEqual([{ id: id(2), seq: 2, owner: "o", ownerType: "org", number: 2, statusField: "Status", closedStatuses: ["Done"] }]);
+    expect(new SqliteConfiguredProjects(repo).list()).toEqual([{ id: id(2), seq: 2, owner: "o", ownerType: "org", number: 2, statusField: "Status", closedStatuses: ["Done"], awaitingBaseline: true }]);
   });
 
   describe("hàng do wizard thêm (013b AC-6)", () => {

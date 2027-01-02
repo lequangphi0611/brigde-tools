@@ -9,6 +9,7 @@ import { IconList, IconPlus, IconSearch, IconSliders, IconX } from "../../../../
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { BoardPausedLine } from "../../shared/BoardPausedLine.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { canMemberAddProject } from "../../shared/member-owners.ts";
 import { useMemberOwners } from "../../shared/use-member-owners.ts";
@@ -183,12 +184,15 @@ function Body({ data, headSlot, filter, busy, requestedSeq, canAdd, search, pane
         headSlot,
       )}
       {!scanned ? (
+        <>
+        <BoardPausedLine testId="backlog-board-paused" scan={project.scan} />
         <div className={styles.message} data-testid="backlog-not-scanned">
           <IconList size={28} strokeWidth={1.25} />
           <p className="t-body-strong">Board chưa được quét.</p>
           <p className={`${styles.muted} t-meta`}>Danh sách có sau lần poll đầu tiên.</p>
           {isAdmin ? <Link to="/status">Xem trang Tình trạng</Link> : null}
         </div>
+        </>
       ) : (
         <>
           <BacklogFilters
@@ -215,6 +219,7 @@ function Body({ data, headSlot, filter, busy, requestedSeq, canAdd, search, pane
               }}
             />
           ) : null}
+          <BoardPausedLine testId="backlog-board-paused" scan={project.scan} />
           <div className={styles.listBlock}>
             {shownClaimable && !claimableUnset ? (
               <p className={`${styles.muted} t-meta`} data-testid="backlog-claimable-note">{claimableNote(data.claimableStatuses)}</p>

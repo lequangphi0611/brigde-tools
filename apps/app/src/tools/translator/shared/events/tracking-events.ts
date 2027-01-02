@@ -1,7 +1,11 @@
 /**
  * Event của context Tracking (published language, ADR-0011). Chỉ chứa ID, `reason` và thời điểm, không chứa nội dung issue.
  */
-export type ContentChangeReason = "new_issue" | "new_comment" | "edited";
+/**
+ * `catch_up`: nội dung không mới với ai nhưng chưa có bản dịch: đổi trong lúc board tạm dừng quét (018), hay lấy lại khi issue đã dọn nội dung mở lại (230).
+ * Có dịch, không toast, không làm issue thành chưa đọc.
+ */
+export type ContentChangeReason = "new_issue" | "new_comment" | "edited" | "catch_up";
 
 export interface IssueDiscovered {
   readonly type: "IssueDiscovered";
@@ -71,4 +75,40 @@ export interface ProjectSelfGranted {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded | ProjectRemoved | ProjectSelfGranted;
+/** 018 (ADR-0088): admin tạm dừng quét một board. `issueIds`: issue đang nằm trên board mà không board nào khác đang quét. */
+export interface BoardScanPaused {
+  readonly type: "BoardScanPaused";
+  readonly projectId: string;
+  readonly issueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+/**
+ * 018 (ADR-0088): các issue này không còn phải chờ board tạm dừng; job của chúng có thể đang không bị giữ. Phát khi quét bù xong (mọi issue của board),
+ * khi vòng quét thường thấy issue còn nằm ở một board không quét, khi gỡ board tạm dừng (issue được giữ lại), và khi người dùng tự mở hay tải lại issue.
+ */
+export interface PausedIssuesReleased {
+  readonly type: "PausedIssuesReleased";
+  readonly projectId: string;
+  readonly issueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+/** 230 (ADR-0089): nội dung của các issue này vừa bị dọn, chỉ còn `keptContentIds` (title). Phát trong transaction của việc dọn; handler ném thì cả lô hoàn lại. */
+export interface IssueContentsCleaned {
+  readonly type: "IssueContentsCleaned";
+  readonly issueIds: readonly string[];
+  readonly keptContentIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent =
+  | IssueDiscovered
+  | ContentChanged
+  | IssueAssigneesChanged
+  | ProjectAdded
+  | ProjectRemoved
+  | ProjectSelfGranted
+  | BoardScanPaused
+  | PausedIssuesReleased
+  | IssueContentsCleaned;

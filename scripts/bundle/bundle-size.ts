@@ -31,8 +31,15 @@ export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   // worklog-assistant 305 → 306 (227): phần chung thêm 0,3 kB nên đo đúng 305,0 kB, lệch vài chục byte giữa các máy là đỏ.
   // operations 211 → 213 (234): câu "đã báo", "đã hỏi", ô "Ghi là đã …" và luật chung ở ba trang Vận hành; phần chung chỉ thêm hàng ở đầu menu
   // (161,3 → 161,4 kB). Đo operations 212,5 kB.
+  // operations 213 → 227, admin 210 → 215, identity 180 → 181 (228, 018). Operations: trang Dữ liệu cùng khối board đang tạm dừng, hộp gỡ board và hộp tạm dừng / quét
+  // lại của translator. Admin: trang Project thêm nút, trạng thái và hộp tạm dừng quét (018). Đều tải sau cùng nhóm; phần chung chỉ thêm mục menu, icon và board,
+  // issue trong báo lượt mở (161,4 → 161,9 kB, cả 018). Đo operations 226,5 kB, admin 214,1 kB, identity 180,2 kB. Tách hộp ra tải sau không giảm số đo vì
+  // phép đo cộng cả `import()`.
+  // operations 227 → 234 (230): khối "Tự dọn dữ liệu cũ" ở trang Dữ liệu, hộp xem trước và danh sách chia trang thêm khoảng 6,6 kB (phần lớn là câu
+  // chữ của spec: sẽ mất gì, còn gì), tải sau cùng nhóm Vận hành; phần chung không đổi. Đo operations 233,4 kB. Tách hộp ra tải sau không giảm số đo
+  // vì phép đo cộng cả `import()`.
   shared: 162,
-  tools: { admin: 210, operations: 213, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 306 },
+  tools: { admin: 215, operations: 234, identity: 181, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 306 },
   css: 38,
 };
 

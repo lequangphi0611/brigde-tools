@@ -113,7 +113,9 @@ async function main() {
   if (operationName === "Viewer") return out({ viewer: { login: viewerLogin, projectsV2: { totalCount: 0 } } });
   if (operationName === "ScanProject" || operationName === "LabelScan") return scan(fixture, v, query);
   if (operationName === "DescribeProject") return describe(fixture, v, query);
-  if (operationName === "IssueDetails") return details(fixture, v);
+  if (operationName === "IssueDetails") return details(fixture, v, issueNode);
+  // IssueStates (230): như IssueDetails nhưng chỉ `id state updatedAt`; state của issue ngoài board ở `fixture.extraIssueStates`.
+  if (operationName === "IssueStates") return details(fixture, v, (i) => ({ __typename: "Issue", id: i.nodeId, state: stateOf(fixture, i.nodeId), updatedAt: i.updatedAt }));
   if (operationName === "IssueComments") return comments(fixture, v);
   if (operationName === "IssueByNumber") return byNumber(fixture, v);
   if (operationName === "UserLookup") return userLookup(fixture, v);
@@ -247,7 +249,12 @@ function commentNode(c) {
   return { id: c.nodeId, author: c.author === null ? null : { login: c.author }, body: c.body, createdAt: c.createdAt, updatedAt: c.updatedAt };
 }
 
-function details(fixture, v) {
+function stateOf(fixture, nodeId) {
+  const item = fixture.items.find((it) => it.kind === "issue" && it.issue.nodeId === nodeId);
+  return item ? (item.state ?? "OPEN") : (fixture.extraIssueStates?.[nodeId] ?? "OPEN");
+}
+
+function details(fixture, v, toNode) {
   const known = allIssues(fixture);
   const ids = Array.isArray(v.ids) ? v.ids : [];
   if (mode === "scope-partial" || mode === "auth-partial") {
@@ -257,7 +264,7 @@ function details(fixture, v) {
       : "Bad credentials";
     return out({ nodes: ids.map(() => null) }, ids.map((_, i) => ({ type: mode === "scope-partial" ? "INSUFFICIENT_SCOPES" : "UNAUTHORIZED", path: ["nodes", i], message })));
   }
-  const nodes = ids.map((id) => (known.has(id) ? issueNode(known.get(id)) : null));
+  const nodes = ids.map((id) => (known.has(id) ? toNode(known.get(id)) : null));
   const errors = ids.filter((id) => !known.has(id)).map((id) => ({ type: "NOT_FOUND", path: ["nodes", ids.indexOf(id)], message: `Could not resolve to a node with the global id of '${id}'` }));
   out({ nodes }, errors.length ? errors : undefined);
 }
