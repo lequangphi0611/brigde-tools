@@ -79,6 +79,19 @@ describe("runGhCli", () => {
     expect(records()[0]!.env.GH_HOST).toBe("parent-env.example.test");
   });
 
+  it("181 AC-1: GH_HOST trong config.env thắng process.env của process cha", async () => {
+    const { config, records } = setup("ok", {}, { GH_HOST: "chosen.example.test" });
+    const saved = process.env["GH_HOST"];
+    process.env["GH_HOST"] = "parent-env.example.test";
+    try {
+      await runGhCli(config, SCAN);
+    } finally {
+      if (saved === undefined) delete process.env["GH_HOST"];
+      else process.env["GH_HOST"] = saved;
+    }
+    expect(records()[0]!.env.GH_HOST).toBe("chosen.example.test");
+  });
+
   it("ba biến cố định thắng env cấu hình", async () => {
     const { config, records } = setup("ok", {}, { GH_PROMPT_DISABLED: "0" });
     await runGhCli(config, SCAN);

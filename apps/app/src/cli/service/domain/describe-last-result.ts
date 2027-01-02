@@ -14,10 +14,19 @@ const KNOWN: Readonly<Record<number, string>> = {
   0x80070569: "user không có quyền logon cho task (GPO)",
 };
 
+/** macOS (179): mã thoát do launchd báo. */
+const KNOWN_DARWIN: Readonly<Record<number, string>> = {
+  0: KNOWN[0]!,
+  1: KNOWN[1]!,
+  2: KNOWN[2]!,
+  3: KNOWN[3]!,
+  0x4e: "launchd không chạy được node (đường dẫn node đã đổi): cài lại",
+};
+
 /** `code` có thể âm (HRESULT đọc kiểu int32) hoặc chuỗi số. Trả `<hex>:<giải nghĩa>`, ví dụ `0x41301:vẫn…` (khớp dòng `status`, AC-18). */
-export function describeLastResult(code: number | string | null | undefined): string {
+export function describeLastResult(code: number | string | null | undefined, platform = "win32"): string {
   const n = code === null || code === undefined || String(code).trim() === "" ? NaN : Number(code);
   if (!Number.isFinite(n)) return "unknown:không đọc được";
   const u = n >>> 0;
-  return `0x${u.toString(16)}:${KNOWN[u] ?? "mã lạ"}`;
+  return `0x${u.toString(16)}:${(platform === "darwin" ? KNOWN_DARWIN : KNOWN)[u] ?? "mã lạ"}`;
 }

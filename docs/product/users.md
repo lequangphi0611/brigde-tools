@@ -3,7 +3,7 @@
 Nguồn chung về **ai dùng app, trong hoàn cảnh nào** cho `analyst`, `designer`, `strategist`, `user-tester`. Chỉ ghi điều có nguồn; chưa biết thì để ở mục "Chưa biết", không đoán. Mô tả ở đây mới hơn mục "Người dùng" trong các vision cũ.
 
 ## Bối cảnh chung
-- App chạy trên máy Windows của admin; mọi người mở bằng trình duyệt, member vào qua mạng LAN công ty (epic platform, 032).
+- App chạy trên máy của admin (Windows; chuyển sang Mac mini từ 179); mọi người mở bằng trình duyệt, member vào qua mạng LAN công ty (epic platform, 032).
 - Người dùng nói tiếng Việt, làm việc với dự án có issue tiếng Nhật và phải log work trên Jira.
 - App là việc phụ chen giữa giờ làm: mở ra, xong việc, đóng lại. Không ai mở app để khám phá.
 - Tool nào dùng được là do admin cấp cho từng người. Hai member có thể thấy hai app khác nhau.

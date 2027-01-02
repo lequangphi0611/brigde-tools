@@ -1,3 +1,4 @@
+import { formatDeployLine } from "./domain/format-deploy-line.ts";
 import { formatServiceLine } from "./domain/format-service-line.ts";
 import type { DeployRequest } from "./deploy-service.ts";
 import type { InstallRequest } from "./install-service.ts";
@@ -14,6 +15,8 @@ export const USAGE_LINES: readonly string[] = [
   "  start | stop | restart | status | uninstall",
   "  deploy [<đường dẫn zip>] [--yes]   cài bản mới từ zip (mặc định: zip brigde-tools*.zip mới nhất trong Downloads)",
   "  rollback [--yes]                   về bản trước một bước",
+  "  pack                               đóng gói app và dữ liệu để chuyển sang máy khác (Windows, từ bridge-tools.cmd); app trên máy này dừng hẳn",
+  "  restore                            khôi phục từ gói chuyển máy (macOS; do setup-mac.sh trong gói gọi)",
   "  user list                          liệt kê tài khoản (khôi phục mật khẩu, 060)",
   "  user reset-password <username> [--yes]   đặt lại mật khẩu: in mật khẩu tạm một lần, buộc đổi ở lần đăng nhập kế tiếp",
 ];
@@ -25,6 +28,10 @@ export interface RunServiceDeps {
   readonly deploy: (request: DeployRequest) => Promise<0 | 1 | 2>;
   /** `rollback`: như `deploy`. */
   readonly rollback: (request: RollbackRequest) => Promise<0 | 1 | 2>;
+  /** `restore` (180): như `deploy`; không nhận đối số. Không cài đặt = sai cú pháp. */
+  readonly restore?: () => Promise<0 | 1 | 2>;
+  /** `pack` (183): như `deploy`; không nhận đối số, chỉ chạy từ thư mục cài. Không cài đặt = sai cú pháp. */
+  readonly pack?: () => Promise<0 | 1 | 2>;
   /** `user …` (060): nhận phần sau `user`; tự in từng dòng (kể cả `[user] FAIL usage`), trả mã thoát. Nạp động ở `main.ts`. */
   readonly user: (args: readonly string[]) => Promise<ServiceResult>;
   /** Thư mục cài dùng cho start/stop/restart/status/uninstall. */
@@ -104,6 +111,12 @@ async function dispatch(argv: readonly string[], deps: RunServiceDeps): Promise<
   if (command === "rollback") {
     const request = parseRollbackFlags(rest);
     return request ? { lines: [], exitCode: await deps.rollback(request) } : usage();
+  }
+  if (command === "restore" && rest.length === 0 && deps.restore) return { lines: [], exitCode: await deps.restore() };
+  if (command === "pack" && rest.length === 0 && deps.pack) {
+    // Mã ghi gói phải là mã nằm trong gói: phía đọc chỉ nhận đúng phiên bản định dạng của nó.
+    if (!deps.fromInstallDir) return { lines: [formatDeployLine("pack", "FAIL", "run_from_install")], exitCode: 2 };
+    return { lines: [], exitCode: await deps.pack() };
   }
   if (command === "user") return deps.user(rest);
   const op = OPERATE_COMMANDS.find((c) => c === command);

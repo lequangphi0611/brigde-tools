@@ -231,6 +231,10 @@ fake riêng tool (FakeGitHub, ScriptedTranslator…) + routes.ts (\<tool>Harness
 
 kernel kỹ thuật mọi tool dùng, không mang nghiệp vụ tool nào
 
+### `shared/infrastructure/gh-host.ts`
+
+(181) máy chủ GitHub: resolveGhHost (biến GH_HOST thắng khoá ghHost của config.json), acceptGhHost (cài đặt platform.ghHost, từ chối đổi máy chủ khi DB còn project đang theo dõi hoặc còn issue); composition root truyền GH_HOST cho gh
+
 ### `shared/infrastructure/network-mode.ts`
 
 (032, ADR-0038) NetworkMode (loopback|lan) từ khoá `lan` của config.json, isAllowedHost/hostnameOf, bindAddressOf (127.0.0.1|0.0.0.0), AppAddresses (local() cho toast, share() cho link mời); network-line.ts dựng `[startup] network=…` + `listening on …` (không in host/IP)
@@ -274,6 +278,9 @@ sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng,
 ### `cli/service/`
 
 CLI nền tảng: cài/chạy nền/deploy/rollback (không import tools/, contexts/)
+
+- Windows và macOS (179, ADR-0075): khác biệt thuần ở `domain/service-platform.ts`, bộ adapter chọn ở `infrastructure/platform-adapters.ts`, test macOS ở `*.darwin.test.ts` chạy trên Linux
+- Chuyển máy (180, 183, ADR-0076): `pack` trên Windows, `restore` trên macOS, định dạng gói ở `domain/move-package.ts`
 
 ### `cli/litellm-check/`
 
@@ -343,7 +350,7 @@ Danh sách đủ và ngoại lệ của từng luật L1-L20 ở `apps/app/src/a
 - 178: dừng memo vì gỡ workspace; chỉ mã, số, userId, id workspace, id memo), `[jira]` (worklog-assistant, 088: đặt địa chỉ Jira, kết quả Kiểm tra;
 - 089: lưu/xoá/kiểm PAT, PAT cần nhập lại, gỡ liên kết;
 - 092: `REMINDER_COUNT` mỗi lần làm mới bản đếm ngày thiếu;
-- 102: `FLAVOR_SET`, hậu tố ` flavor=cloud`; chỉ mã, số và `userId`); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in; `[user]` do CLI khôi phục `cli/user/` in, chỉ ra stdout, không ghi `app.log`). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+- 102: `FLAVOR_SET`, hậu tố ` flavor=cloud`; chỉ mã, số và `userId`); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]`, `[pack]`, `[restore]` do CLI cùng tên in; `[user]` do CLI khôi phục `cli/user/` in, chỉ ra stdout, không ghi `app.log`). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## Route ghi: Content-Type, trần thân
 

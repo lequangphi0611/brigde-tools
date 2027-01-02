@@ -43,8 +43,8 @@ function loadMigrationsOrThrow() {
   }
 }
 
-/** Lỗi SQLite thô (vd BUSY khi bật WAL) thành StorageError để main.ts in dòng [storage] thay vì crash. */
-function toStorageError(e: unknown): StorageError {
+/** Lỗi SQLite thô (vd BUSY khi bật WAL, hay khi `startup` đọc DB) thành StorageError để main.ts in dòng [storage] thay vì crash. */
+export function toStorageError(e: unknown): StorageError {
   if (e instanceof StorageError) return e;
   const info = sqliteErrorInfo(e);
   if (isCorruptionCode(info.sqliteCode)) return new StorageError("corrupt", "File DB hỏng hoặc không phải SQLite", info);

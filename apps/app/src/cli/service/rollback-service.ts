@@ -1,4 +1,3 @@
-import path from "node:path";
 import { resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
 import type { Clock } from "../../shared/ports/clock.port.ts";
 import type { AppProbe } from "./app-probe.port.ts";
@@ -14,7 +13,7 @@ import { maxMigrationInDir } from "./domain/max-migration.ts";
 import { parseCurrentRelease } from "./domain/release-id.ts";
 import { rollbackDbPlan } from "./domain/rollback-db-plan.ts";
 import { parseServiceConfig, type ServiceConfig } from "./domain/service-config.ts";
-import { servicePaths } from "./domain/service-paths.ts";
+import { servicePlatform, type ServicePlatform } from "./domain/service-platform.ts";
 import type { InstallFiles } from "./install-files.port.ts";
 import { acquireWithRetry, activateRelease, rerunApp, startAndVerify, stopAndWait } from "./release-switch.ts";
 import type { Sleeper } from "./sleeper.port.ts";
@@ -38,7 +37,6 @@ export interface RollbackDeps {
   readonly out: (line: string) => void;
 }
 
-const w = path.win32;
 const P = "rollback" as const;
 
 class Finish extends Error {
@@ -48,6 +46,7 @@ class Finish extends Error {
 }
 
 interface Plan {
+  readonly platform: ServicePlatform;
   readonly installRoot: string;
   readonly config: ServiceConfig;
   readonly dataDir: string;
@@ -92,27 +91,30 @@ export class RollbackService {
     const { scheduler, probe, files, confirm, database, dirLock } = this.deps;
 
     // 1. Kiểm trước (AC-17): không ghi gì, không dừng app.
-    if (environment.platform !== "win32") this.fail(2, "unsupported_platform");
-    const config = parseServiceConfig(files.readTextOrNull(servicePaths.serviceJson(installRoot)));
+    const platform = servicePlatform(environment.platform);
+    if (!platform) this.fail(2, "unsupported_platform");
+    const { paths, path: p } = platform;
+    const config = parseServiceConfig(files.readTextOrNull(paths.serviceJson(installRoot)));
     if (!config) this.fail(2, "not_installed");
     const task = await scheduler.query(config.taskName);
     if (task.state === "missing") this.fail(2, "not_installed");
-    const current = parseCurrentRelease(files.readTextOrNull(servicePaths.currentTxt(installRoot)));
-    if (!current.ok || !files.exists(servicePaths.release(installRoot, current.id))) this.fail(2, "current_invalid");
+    const current = parseCurrentRelease(files.readTextOrNull(paths.currentTxt(installRoot)));
+    if (!current.ok || !files.exists(paths.release(installRoot, current.id))) this.fail(2, "current_invalid");
 
     const acquired = dirLock.acquire(installRoot, "deploy.lock");
     if (acquired === "busy") this.fail(2, "deploy_in_progress");
     lock.current = acquired;
 
-    const record = parseDeployRecord(files.readTextOrNull(servicePaths.deployJson(installRoot)));
+    const record = parseDeployRecord(files.readTextOrNull(paths.deployJson(installRoot)));
     if (!record || record.release !== current.id) this.fail(2, "no_previous");
     const to = record.previous;
-    const prevRoot = servicePaths.release(installRoot, to);
-    const required = [prevRoot, w.join(prevRoot, "apps", "app", "web", "dist", "index.html"), w.join(prevRoot, "apps", "app", "src", "main.ts")];
-    const targetMax = maxMigrationInDir(files.listDir(servicePaths.releaseMigrations(installRoot, to)));
-    if (!required.every((p) => files.exists(p)) || targetMax === null) this.fail(2, "previous_missing", `release=${to}`);
+    const prevRoot = paths.release(installRoot, to);
+    const required = [prevRoot, p.join(prevRoot, "apps", "app", "web", "dist", "index.html"), p.join(prevRoot, "apps", "app", "src", "main.ts")];
+    const targetMax = maxMigrationInDir(files.listDir(paths.releaseMigrations(installRoot, to)));
+    if (!required.every((file) => files.exists(file)) || targetMax === null) this.fail(2, "previous_missing", `release=${to}`);
 
     if (task.state === "disabled") this.fail(2, "task_disabled");
+    if (platform.checksNodePath && !files.exists(config.nodePath)) this.fail(2, "node_missing");
     let dataDir: string;
     try {
       dataDir = resolveDataDir({ ...environment.env, ...config.env }, environment.platform, environment.homedir);
@@ -126,14 +128,14 @@ export class RollbackService {
     // 2. Kế hoạch DB (AC-18).
     let dbVersion: number | null;
     try {
-      dbVersion = database.schemaVersion(servicePaths.dbFile(dataDir));
+      dbVersion = database.schemaVersion(paths.dbFile(dataDir));
     } catch {
       return this.fail(2, "db_corrupt");
     }
     let backup: { schemaVersion: number } | null = null;
     if (record.backup) {
       try {
-        const v = database.schemaVersion(servicePaths.backupFile(dataDir, record.backup.file));
+        const v = database.schemaVersion(paths.backupFile(dataDir, record.backup.file));
         backup = v === null ? null : { schemaVersion: v };
       } catch {
         backup = null;
@@ -157,38 +159,40 @@ export class RollbackService {
 
     // 3. Thực hiện (AC-19, AC-20).
     await this.perform({
+      platform,
       installRoot,
       config,
       dataDir,
       from: current.id,
       to,
-      restoreFrom: plan === "restore" ? servicePaths.backupFile(dataDir, record.backup!.file) : null,
+      restoreFrom: plan === "restore" ? paths.backupFile(dataDir, record.backup!.file) : null,
     });
   }
 
-  private asSwitchDeps() {
+  private asSwitchDeps(platform: ServicePlatform) {
     const { scheduler, processes, probe, files, clock, sleeper, dirLock } = this.deps;
-    return { scheduler, processes, probe, files, clock, sleeper, dirLock };
+    return { scheduler, processes, probe, files, clock, sleeper, dirLock, platform };
   }
 
   private async perform(p: Plan): Promise<void> {
     const { files, clock, database, out } = this.deps;
-    const dbFile = servicePaths.dbFile(p.dataDir);
+    const { paths } = p.platform;
+    const dbFile = paths.dbFile(p.dataDir);
     const restoring = p.restoreFrom !== null;
     let safety: string | null = null;
 
     /** Lỗi trước khi đổi gì: chạy lại bản đang chạy (revert=ok|failed). */
     const failEarly = async (failure: Failure): Promise<never> => {
-      const ok = await rerunApp(this.asSwitchDeps(), p.config);
+      const ok = await rerunApp(this.asSwitchDeps(p.platform), p.config);
       this.line("FAIL", `step=${failure.step}`, failure.detail, `revert=${ok ? "ok" : "failed"}`);
-      if (!ok) out(formatDeployDetail(P, "log", servicePaths.serviceLog(p.installRoot)));
+      if (!ok) out(formatDeployDetail(P, "log", paths.serviceLog(p.installRoot)));
       throw new Finish(1);
     };
 
     this.line("STEP", "stop");
     let stopped: boolean;
     try {
-      stopped = await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config);
+      stopped = await stopAndWait(this.asSwitchDeps(p.platform), p.installRoot, p.config);
     } catch {
       return failEarly({ step: "stop", detail: "reason=unexpected" });
     }
@@ -208,9 +212,9 @@ export class RollbackService {
 
         this.line("STEP", "backup");
         const takenAt = clock.now().toISOString();
-        const file = servicePaths.backupFile(p.dataDir, backupFileName(takenAt));
+        const file = paths.backupFile(p.dataDir, backupFileName(takenAt));
         try {
-          files.ensureDir(servicePaths.backups(p.dataDir));
+          files.ensureDir(paths.backups(p.dataDir));
           database.snapshot(dbFile, file);
         } catch (e) {
           dataLock.release();
@@ -234,15 +238,15 @@ export class RollbackService {
 
     this.line("STEP", "switch");
     try {
-      activateRelease(files, p.installRoot, p.to);
+      activateRelease({ files, platform: p.platform }, p.installRoot, p.to);
     } catch {
       return this.revert(p, safety, { step: "switch" });
     }
-    const started = await startAndVerify(this.asSwitchDeps(), p.config, p.to, (step) => this.line("STEP", step));
+    const started = await startAndVerify(this.asSwitchDeps(p.platform), p.config, p.to, (step) => this.line("STEP", step));
     if (!started.ok) return this.revert(p, safety, { step: started.step, detail: started.detail });
 
     try {
-      files.removeFile(servicePaths.deployJson(p.installRoot));
+      files.removeFile(paths.deployJson(p.installRoot));
     } catch {
       // deploy.json còn lại không hợp lệ: release ≠ current.txt
     }
@@ -253,17 +257,18 @@ export class RollbackService {
   /** AC-20: quay lại bản đang chạy trước rollback (khôi phục bản sao an toàn nếu đã khôi phục DB), giữ deploy.json. */
   private async revert(p: Plan, safety: string | null, failure: Failure): Promise<never> {
     const { files, database, out } = this.deps;
+    const { paths } = p.platform;
     const stuck = (at: string): never => {
       this.line("FAIL", `step=${failure.step}`, failure.detail, "revert=failed", `at=${at}`);
       if (safety) out(formatDeployDetail(P, "backup", safety));
-      out(formatDeployDetail(P, "log", servicePaths.serviceLog(p.installRoot)));
+      out(formatDeployDetail(P, "log", paths.serviceLog(p.installRoot)));
       throw new Finish(1);
     };
 
     this.line("STEP", "revert_stop");
     let revertStopped = false;
     try {
-      revertStopped = await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config);
+      revertStopped = await stopAndWait(this.asSwitchDeps(p.platform), p.installRoot, p.config);
     } catch {
       revertStopped = false;
     }
@@ -276,7 +281,7 @@ export class RollbackService {
         const got = await acquireWithRetry(this.deps, p.dataDir, "instance.lock");
         if (got === "busy") return stuck("revert_restore");
         dataLock = got;
-        database.restore(safety, servicePaths.dbFile(p.dataDir));
+        database.restore(safety, paths.dbFile(p.dataDir));
       } catch {
         return stuck("revert_restore");
       } finally {
@@ -286,11 +291,11 @@ export class RollbackService {
 
     this.line("STEP", "revert_switch");
     try {
-      activateRelease(files, p.installRoot, p.from);
+      activateRelease({ files, platform: p.platform }, p.installRoot, p.from);
     } catch {
       return stuck("revert_switch");
     }
-    const started = await startAndVerify(this.asSwitchDeps(), p.config, p.from, (step) => this.line("STEP", `revert_${step}`));
+    const started = await startAndVerify(this.asSwitchDeps(p.platform), p.config, p.from, (step) => this.line("STEP", `revert_${step}`));
     if (!started.ok) return stuck(`revert_${started.step}`);
 
     this.line("FAIL", `step=${failure.step}`, failure.detail, "revert=ok");

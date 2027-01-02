@@ -357,6 +357,30 @@ Chi tiết: [epics/worklog-auto-log.md](epics/worklog-auto-log.md). Giao mọi s
 
 ---
 
+## Chuyển sang Mac mini (user, 2026-12-24)
+
+**Mục tiêu:** chuyển máy chạy app từ Windows sang Mac mini bằng một lệnh ở mỗi máy, mang theo app, DB, bí mật và log; sau đó deploy trên Mac. Windows vẫn cài và deploy được như cũ.
+
+Đường găng: **181 → 179 → 182 → 180 → 183**. Mỗi story merge và deploy lên Windows riêng được. 180 đứng trước 183 để không có lúc nào tồn tại lệnh tạo gói mà chưa khôi phục được.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 181 ✅ | **Đặt máy chủ GitHub trong `config.json`** thay cho biến môi trường `GH_HOST`; biến vẫn thắng nên bản đang chạy không đổi. [Spec](../features/181-gh-host-in-app-config/spec.md) | Vận hành | – | S | – |
+| 179 ✅ | **Cài và chạy nền trên macOS:** install, start, stop, restart, status, uninstall, user bằng cùng bộ lệnh với Windows; hướng dẫn dùng Mac làm server. [Spec](../features/179-macos-background-service/spec.md), ADR-0075 | Vận hành | – | M | 181 |
+| 182 ✅ | **Deploy và rollback trên macOS** từ zip GitHub, giữ sao lưu DB và tự rollback như Windows. [Spec](../features/182-macos-deploy-rollback/spec.md) | Vận hành | – | S | 179 |
+| 180 ✅ | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0076 | Vận hành | – | M | 179, 181 |
+| 183 ✅ | **Đóng gói trên Windows** bằng một lệnh: app, DB, bí mật, log, mã hoá bằng mật khẩu; máy cũ dừng hẳn sau khi xong. [Spec](../features/183-pack-for-new-machine/spec.md) | Vận hành | – | M | 180 |
+
+**Xong khi:** trên Mac mini thật, một lệnh khôi phục được gói tạo từ máy Windows; đăng nhập bằng tài khoản cũ, thấy dữ liệu cũ, key AI và token Jira dùng được ngay; khởi động lại máy và đăng nhập thì app tự chạy; deploy được một zip mới trên Mac; bản Windows vẫn deploy được.
+
+**User tự kiểm trên máy thật** (agent chỉ có Linux): bảng M1 đến M11 trong spec 179 và 182, bảng P1 đến P7 trong spec 180 và 183. Làm đủ sau khi cả năm story xong; trước lúc đó app trên Windows vẫn chạy bình thường. **Nên thử sớm ngay sau 179** bằng dữ liệu thử (spec 179, mục "Thử sớm"), không chặn chiến dịch.
+
+**Đường cắt:** bỏ lối tắt Desktop trên Mac (182) trước tiên. Cần sang Mac sớm thì dời cả 182: cập nhật tạm bằng gỡ rồi cài lại từ mã nguồn mới, không có tự rollback. Không cắt: dữ liệu có sẵn không bị ghi đè, chạy lại được khi hỏng giữa chừng, mã hoá gói.
+
+**Chưa có story:** thông báo trên macOS, tự chạy lại khi app chết.
+
+---
+
 ## Vận hành app khi dữ liệu và số người dùng tăng — epic app-operations (approved 2026-12-29)
 
 Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operations.md). Thứ tự: đo (220, 221, 222, 229) → nhìn và báo (223, 233 → 224, 225, 226 → 227) → dọn dữ liệu (228, 018 → 230 → 231) → góp ý (232). Mỗi mốc một PR. 018 lấy từ M5, đổi một điểm: quét lại không báo dồn.

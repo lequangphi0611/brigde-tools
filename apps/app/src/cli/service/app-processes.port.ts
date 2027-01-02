@@ -6,4 +6,9 @@
 export interface AppProcesses {
   find(installRoot: string): Promise<readonly number[]>;
   killTree(pid: number): Promise<void>;
+  /**
+   * (179) Chụp cây process của các pid; hàm trả về dừng cứng những process trong đó còn sống. Cần khi hệ điều hành tự dừng app
+   * cùng tác vụ (launchd): app chết trước `killTree` thì con của nó đã mồ côi, không lần ra được nữa. Không cài đặt = bỏ qua.
+   */
+  capture?(pids: readonly number[]): Promise<() => Promise<void>>;
 }

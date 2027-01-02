@@ -337,6 +337,26 @@ export function diagnoseDataDir(env, platform, homedir) {
   return { dir: join(homedir, ".local", "share", name), source: "fallback" };
 }
 
+// ---------- 181: máy chủ GitHub ----------
+/**
+ * Cùng quy tắc với app (`resolveGhHost`, `readConfigGhHost`): biến `GH_HOST` thắng khoá `ghHost` của `<dataDir>/config.json`.
+ * Trả `{ host, source }`, hoặc `{ error: "absent" | "invalid" }`. `readFile` đọc UTF-8 và ném khi không đọc được.
+ */
+export function resolveDiagnoseGhHost(env, platform, homedir, readFile) {
+  if (env.GH_HOST?.trim()) return { host: env.GH_HOST, source: "env" };
+  const loc = diagnoseDataDir(env, platform, homedir);
+  if (loc.error) return { error: "absent" };
+  let raw;
+  try {
+    raw = JSON.parse(readFile(`${loc.dir.replace(/[\\/]+$/, "")}/config.json`).replace(/^\uFEFF/, ""));
+  } catch {
+    return { error: "absent" };
+  }
+  if (typeof raw !== "object" || raw === null || !("ghHost" in raw)) return { error: "absent" };
+  const host = typeof raw.ghHost === "string" ? raw.ghHost.trim() : "";
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*(:\d{1,5})?$/.test(host) ? { host, source: "config" } : { error: "invalid" };
+}
+
 const SQLITE_NAMES = {
   1: "ERROR", 2: "INTERNAL", 3: "PERM", 4: "ABORT", 5: "BUSY", 6: "LOCKED", 7: "NOMEM", 8: "READONLY", 9: "INTERRUPT",
   10: "IOERR", 11: "CORRUPT", 12: "NOTFOUND", 13: "FULL", 14: "CANTOPEN", 15: "PROTOCOL", 16: "EMPTY", 17: "SCHEMA",

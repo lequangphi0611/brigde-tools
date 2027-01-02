@@ -38,6 +38,10 @@ export interface AppConfig {
   };
   /** Chế độ mạng (032): khoá `lan`; thiếu hoặc `enabled: false` → loopback. Đọc một lần khi khởi động. */
   readonly network: NetworkMode;
+  /** (181) Máy chủ GitHub; biến `GH_HOST` thắng khoá này (`resolveGhHost`). */
+  readonly ghHost?: string;
+  /** (181) Tên cũ của máy chủ GitHub khi máy chủ chỉ đổi tên. */
+  readonly ghHostRenamedFrom?: string;
 }
 
 export type AppConfigError =
@@ -65,7 +69,13 @@ const projectSchema = z.object({
   closedStatuses: z.array(z.string().min(1)).default([]),
 });
 
+// 181: tên máy chủ, có thể kèm cổng.
+const ghHostSchema = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*(:\d{1,5})?$/);
+
 const schema = z.object({
+  ghHost: ghHostSchema.optional(),
+  // Chỉ để so với máy chủ đã ghi nhận, giá trị đó có thể đến từ biến GH_HOST không được kiểm định dạng.
+  ghHostRenamedFrom: z.string().trim().min(1).optional(),
   project: projectSchema.optional(),
   projects: z.array(projectSchema).optional(),
   pollIntervalMin: z.number().int().min(1).max(60).default(5),
@@ -84,6 +94,21 @@ export interface LoadAppConfigOptions {
   defaultClaudeCliConfig?: string;
   /** Mặc định `process.platform`; quyết định "tuyệt đối" cho `claudeCliConfig`. */
   platform?: string;
+}
+
+export type ConfigGhHost = { readonly kind: "set"; readonly host: string } | { readonly kind: "invalid" } | { readonly kind: "absent" };
+
+/** (181) Chỉ đọc khoá `ghHost`, không kiểm phần còn lại: cho lệnh chẩn đoán và khi cả file không đọc được. */
+export function readConfigGhHost(dataDir: string, readFile: (filePath: string) => string): ConfigGhHost {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFile(path.join(dataDir, CONFIG_FILE_NAME)).replace(/^\uFEFF/, ""));
+  } catch {
+    return { kind: "absent" };
+  }
+  if (typeof raw !== "object" || raw === null || !("ghHost" in raw)) return { kind: "absent" };
+  const parsed = ghHostSchema.safeParse(raw.ghHost);
+  return parsed.success ? { kind: "set", host: parsed.data } : { kind: "invalid" };
 }
 
 /** Đọc + kiểm `<dataDir>/config.json`. Lỗi chỉ có mã và đường dẫn field, không bao giờ chứa giá trị đã nhập. */
@@ -130,6 +155,8 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
       pollIntervalMin: d.pollIntervalMin,
       translationQueue: d.translationQueue,
       network: lan.mode,
+      ...(d.ghHost !== undefined ? { ghHost: d.ghHost } : {}),
+      ...(d.ghHostRenamedFrom !== undefined ? { ghHostRenamedFrom: d.ghHostRenamedFrom } : {}),
       // Đường dẫn tương đối tính từ dataDir (không phụ thuộc cwd).
       claudeCliConfig: isAbsoluteFor(platform, claude) ? claude : (platform === "win32" ? path.win32 : path.posix).resolve(options.dataDir, claude),
     },

@@ -103,7 +103,7 @@ export function EnvStep({ titleRef, check }: EnvStepProps) {
         </>
       ) : null}
       <p className="t-meta">
-        <RichText text="Máy chủ GitHub lấy từ biến môi trường `GH_HOST` lúc chạy app. Muốn đổi máy chủ, đặt lại `GH_HOST` rồi khởi động lại app." />
+        <RichText text="Máy chủ GitHub lấy từ khoá `ghHost` trong `config.json`; biến môi trường `GH_HOST`, nếu có, được ưu tiên. Muốn đổi máy chủ, sửa ở nơi đang đặt rồi khởi động lại app." />
       </p>
       {gate.claudeWarning ? (
         <Notice flush variant="warning" role="note" testId="wizard-env-claude-warning" title="Có thể tiếp tục">

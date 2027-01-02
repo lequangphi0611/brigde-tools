@@ -2,10 +2,11 @@ import path from "node:path";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { AppProbe, ProbeResult } from "../app-probe.port.ts";
 import type { AppProcesses } from "../app-processes.port.ts";
+import type { LaunchAgentDefinition } from "../domain/launch-agent.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
-import type { PackageManager, PackageResult } from "../package-manager.port.ts";
-import { DatabaseBackupError, type DatabaseBackup } from "../../../shared/ports/database-backup.port.ts";
+import type { PackageEnv, PackageManager, PackageResult } from "../package-manager.port.ts";
+import { DatabaseBackupError, type DatabaseBackup, type DatabaseConsolidation } from "../../../shared/ports/database-backup.port.ts";
 import type { Confirm } from "../confirm.port.ts";
 import type { DirLock, DirLockHandle } from "../dir-lock.port.ts";
 import type { UserFolders } from "../user-folders.port.ts";
@@ -23,6 +24,8 @@ export class FakeTaskScheduler implements TaskScheduler {
   lastRunAt: string | null = null;
   lastResult: number | null = null;
   registered: TaskDefinition | null = null;
+  registeredAgent: LaunchAgentDefinition | null = null;
+  lastRunUnknown: boolean | undefined;
   registerError: string | null = null;
   runError: string | null = null;
   unregisterError: string | null = null;
@@ -34,12 +37,13 @@ export class FakeTaskScheduler implements TaskScheduler {
   constructor(private readonly log: OpLog = []) {}
 
   async query(): Promise<TaskInfo> {
-    return { state: this.state, lastRunAt: this.lastRunAt, lastResult: this.lastResult };
+    return { state: this.state, lastRunAt: this.lastRunAt, lastResult: this.lastResult, ...(this.lastRunUnknown === undefined ? {} : { lastRunUnknown: this.lastRunUnknown }) };
   }
-  async register(definition: TaskDefinition): Promise<void> {
+  async register(definition: TaskDefinition | LaunchAgentDefinition): Promise<void> {
     this.log.push("task.register");
     if (this.registerError) throw new TaskSchedulerError(this.registerError);
-    this.registered = definition;
+    if ("kind" in definition) this.registeredAgent = definition;
+    else this.registered = definition;
     this.state = "ready";
   }
   async run(name: string): Promise<void> {
@@ -58,6 +62,15 @@ export class FakeTaskScheduler implements TaskScheduler {
     if (this.unregisterError) throw new TaskSchedulerError(this.unregisterError);
     this.state = "missing";
     this.registered = null;
+    this.registeredAgent = null;
+  }
+  disableError: string | null = null;
+  /** (183) false = lệnh tắt không báo lỗi mà tác vụ vẫn còn bật. */
+  disableWorks = true;
+  async disable(name: string): Promise<void> {
+    this.log.push(`task.disable:${name}`);
+    if (this.disableError) throw new TaskSchedulerError(this.disableError);
+    if (this.disableWorks) this.state = "disabled";
   }
 }
 
@@ -109,13 +122,16 @@ export class FakePackageManager implements PackageManager {
   calls: string[] = [];
   constructor(private readonly log: OpLog = []) {}
   logFiles: string[] = [];
-  async install(dir: string, logFile: string): Promise<PackageResult> {
+  envs: Array<PackageEnv | undefined> = [];
+  async install(dir: string, logFile: string, env?: PackageEnv): Promise<PackageResult> {
+    this.envs.push(env);
     this.log.push("pnpm.install");
     this.calls.push(`install:${dir}`);
     this.logFiles.push(logFile);
     return this.failInstall;
   }
-  async build(dir: string, logFile: string): Promise<PackageResult> {
+  async build(dir: string, logFile: string, env?: PackageEnv): Promise<PackageResult> {
+    this.envs.push(env);
     this.log.push("pnpm.build");
     this.calls.push(`build:${dir}`);
     this.logFiles.push(logFile);
@@ -128,8 +144,14 @@ export class FakeInstallFiles implements InstallFiles {
   readonly files = new Map<string, string>();
   readonly dirs = new Set<string>();
   readonly mtimes = new Map<string, number>();
+  /** Quyền của file được ghi kèm `mode`. */
+  readonly modes = new Map<string, number>();
   private failing: string[] = [];
-  constructor(private readonly log: OpLog = []) {}
+  /** `pathApi`: mặc định Windows; test macOS truyền `path.posix`. */
+  constructor(
+    private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
+  ) {}
 
   /** Đặt mtime (ISO) cho file/thư mục dựng sẵn. */
   setMtime(file: string, iso: string): void {
@@ -145,7 +167,7 @@ export class FakeInstallFiles implements InstallFiles {
   /** Dựng sẵn cây nguồn: file (đường dẫn tuyệt đối) và các thư mục cha. */
   seed(file: string, content = ""): void {
     this.files.set(file, content);
-    for (let d = w.dirname(file); d !== w.dirname(d); d = w.dirname(d)) this.dirs.add(d);
+    for (let d = this.p.dirname(file); d !== this.p.dirname(d); d = this.p.dirname(d)) this.dirs.add(d);
   }
   ensureDir(dir: string): void {
     this.guard("mkdir", dir);
@@ -155,14 +177,15 @@ export class FakeInstallFiles implements InstallFiles {
     this.guard("copy", to);
     this.dirs.add(to);
     for (const [file, content] of [...this.files]) {
-      const rel = w.relative(from, file);
-      if (rel === "" || rel.startsWith("..") || w.isAbsolute(rel)) continue;
-      if (!parentsPass(rel, filter)) continue;
-      this.files.set(w.join(to, rel), content);
+      const rel = this.p.relative(from, file);
+      if (rel === "" || rel.startsWith("..") || this.p.isAbsolute(rel)) continue;
+      if (!parentsPass(rel, filter, this.p.sep)) continue;
+      this.files.set(this.p.join(to, rel), content);
     }
   }
-  writeText(file: string, content: string): void {
+  writeText(file: string, content: string, mode?: number): void {
     this.guard("write", file);
+    if (mode !== undefined) this.modes.set(file, mode);
     this.files.set(file, content);
   }
   readText(file: string): string {
@@ -178,8 +201,8 @@ export class FakeInstallFiles implements InstallFiles {
   }
   listDir(dir: string): readonly string[] {
     const out = new Set<string>();
-    for (const f of this.files.keys()) if (w.dirname(f) === dir) out.add(w.basename(f));
-    for (const d of this.dirs) if (w.dirname(d) === dir) out.add(w.basename(d));
+    for (const f of this.files.keys()) if (this.p.dirname(f) === dir) out.add(this.p.basename(f));
+    for (const d of this.dirs) if (this.p.dirname(d) === dir) out.add(this.p.basename(d));
     return [...out];
   }
   stat(p: string): FileStat | null {
@@ -198,14 +221,14 @@ export class FakeInstallFiles implements InstallFiles {
   }
   removeTree(dir: string): void {
     this.guard("remove", dir);
-    for (const f of [...this.files.keys()]) if (f === dir || f.startsWith(dir + "\\")) this.files.delete(f);
-    for (const d of [...this.dirs]) if (d === dir || d.startsWith(dir + "\\")) this.dirs.delete(d);
+    for (const f of [...this.files.keys()]) if (f === dir || f.startsWith(dir + this.p.sep)) this.files.delete(f);
+    for (const d of [...this.dirs]) if (d === dir || d.startsWith(dir + this.p.sep)) this.dirs.delete(d);
   }
 }
 
-function parentsPass(rel: string, filter: CopyFilter): boolean {
-  const parts = rel.split("\\");
-  for (let i = 1; i <= parts.length; i++) if (!filter(parts.slice(0, i).join("\\"))) return false;
+function parentsPass(rel: string, filter: CopyFilter, sep: string): boolean {
+  const parts = rel.split(sep);
+  for (let i = 1; i <= parts.length; i++) if (!filter(parts.slice(0, i).join(sep))) return false;
   return true;
 }
 
@@ -227,6 +250,7 @@ export class FakeZipArchive implements ZipArchive {
   constructor(
     private readonly files: FakeInstallFiles,
     private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
   ) {}
   async list(zipFile: string): Promise<ZipListResult> {
     this.log.push(`zip.list:${zipFile}`);
@@ -236,7 +260,7 @@ export class FakeZipArchive implements ZipArchive {
     this.log.push(`zip.extract:${toDir}`);
     this.extracted.push({ zip: zipFile, toDir });
     if (!this.extractResult.ok) return this.extractResult;
-    for (const [rel, content] of Object.entries(this.extractFiles.get(zipFile) ?? {})) this.files.seed(w.join(toDir, rel), content);
+    for (const [rel, content] of Object.entries(this.extractFiles.get(zipFile) ?? {})) this.files.seed(this.p.join(toDir, rel), content);
     return { ok: true };
   }
   async sha256(file: string): Promise<string> {
@@ -267,7 +291,7 @@ export class FakeConfirm implements Confirm {
   }
 }
 
-export class FakeDatabaseBackup implements DatabaseBackup {
+export class FakeDatabaseBackup implements DatabaseBackup, DatabaseConsolidation {
   /** Đường dẫn DB -> user_version; thiếu = không có file. */
   readonly versions = new Map<string, number>();
   snapshotError: string | null = null;
@@ -304,6 +328,11 @@ export class FakeDatabaseBackup implements DatabaseBackup {
     this.restores.push({ backup: backupFile, db: dbFile });
     this.versions.set(dbFile, v);
   }
+  consolidateError: string | null = null;
+  consolidate(dbFile: string): void {
+    this.log.push(`db.consolidate:${dbFile}`);
+    if (this.consolidateError) throw new DatabaseBackupError(this.consolidateError);
+  }
 }
 
 /** `busy[<dir>\\<file>]` = số lần `acquire` đầu trả "busy" (Infinity = luôn bận). `held` = các khoá đang giữ. */
@@ -311,9 +340,12 @@ export class FakeDirLock implements DirLock {
   readonly busy = new Map<string, number>();
   readonly held = new Set<string>();
   acquired: string[] = [];
-  constructor(private readonly log: OpLog = []) {}
+  constructor(
+    private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
+  ) {}
   acquire(dir: string, fileName: string): DirLockHandle | "busy" {
-    const key = w.join(dir, fileName);
+    const key = this.p.join(dir, fileName);
     const remaining = this.busy.get(key) ?? 0;
     if (remaining > 0 || this.held.has(key)) {
       if (remaining > 0 && remaining !== Infinity) this.busy.set(key, remaining - 1);

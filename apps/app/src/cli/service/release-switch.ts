@@ -2,7 +2,7 @@ import type { Clock } from "../../shared/ports/clock.port.ts";
 import type { AppProbe } from "./app-probe.port.ts";
 import type { AppProcesses } from "./app-processes.port.ts";
 import type { DirLock, DirLockHandle } from "./dir-lock.port.ts";
-import { servicePaths } from "./domain/service-paths.ts";
+import { WINDOWS_PLATFORM, type ServicePlatform } from "./domain/service-platform.ts";
 import type { ServiceConfig } from "./domain/service-config.ts";
 import type { InstallFiles } from "./install-files.port.ts";
 import type { Sleeper } from "./sleeper.port.ts";
@@ -22,6 +22,8 @@ export interface SwitchDeps {
   readonly clock: Clock;
   readonly sleeper: Sleeper;
   readonly dirLock: DirLock;
+  /** (182) Nền tảng của bản cài; mặc định Windows. */
+  readonly platform?: ServicePlatform | undefined;
 }
 
 type ServiceRef = Pick<ServiceConfig, "port" | "taskName">;
@@ -54,10 +56,11 @@ export async function acquireWithRetry(deps: Pick<SwitchDeps, "dirLock" | "clock
 }
 
 /** Ghi `current.txt` (không xuống dòng) rồi `launcher.mjs` = launcher của release `id`. Đọc launcher trước để lỗi đọc không để lại trạng thái nửa vời. */
-export function activateRelease(files: InstallFiles, installRoot: string, id: string): void {
-  const launcher = files.readText(servicePaths.releaseLauncher(installRoot, id));
-  files.writeText(servicePaths.currentTxt(installRoot), id);
-  files.writeText(servicePaths.launcher(installRoot), launcher);
+export function activateRelease({ files, platform = WINDOWS_PLATFORM }: Pick<SwitchDeps, "files" | "platform">, installRoot: string, id: string): void {
+  const { paths } = platform;
+  const launcher = files.readText(paths.releaseLauncher(installRoot, id));
+  files.writeText(paths.currentTxt(installRoot), id);
+  files.writeText(paths.launcher(installRoot), launcher);
 }
 
 export type StartOutcome = { readonly ok: true } | { readonly ok: false; readonly step: "start" | "health_check"; readonly detail: string };

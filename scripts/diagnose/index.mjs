@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// `pnpm diagnose` / `node scripts/diagnose/index.mjs` — kiểm M0 trên máy Windows thật (GHES qua GH_HOST,
+// `pnpm diagnose` / `node scripts/diagnose/index.mjs` — kiểm M0 trên máy Windows thật (GHES qua GH_HOST hoặc ghHost,
 // Projects v2, claude -p, Task Scheduler, toast). Không cần `pnpm install`.
 //
 // Output chỉ gồm trạng thái, phiên bản, số đếm, thời gian và mã lỗi: KHÔNG in hostname, owner, user, đường dẫn,
 // title hay nội dung issue → gõ lại / gửi đi được. `--raw` in thêm lỗi gốc để TỰ đọc trên máy, không gửi đi.
 //
+// Máy chủ GitHub: biến GH_HOST, không có thì khoá "ghHost" của <dataDir>/config.json (181).
 //   set GH_HOST=github.example.co.jp            (PowerShell: $env:GH_HOST = "github.example.co.jp")
 //   node scripts/diagnose/index.mjs --owner <org> --number <n> [--owner-type user] [--scheduler] [--toast] [--raw]
 //
@@ -21,7 +22,7 @@ import { parseArgs } from "node:util";
 import {
   CLAUDE_SCHEMA, CLAUDE_SYSTEM_PROMPT, claudeFixedArgs, findForbiddenFlag, findConfigRangeProblem, classifyClaudeFailure, classifyGhError, compareNodes,
   evaluateCounts, evaluateTranslation, hasProjectScope, isoDay, isoSecond, parseClaudeEnvelope, sampleStdin,
-  analyzeFilter, chooseClaude, chunk, summarizeItemScan, statusFieldState, summarizeComments, mutateNodeId, classifyPartial, diagnoseDataDir, describeStepFailure, localAppDataState, countAfter, pickTimeProbe, describeTaskResult, schedulerDeadlineMs, schedulerArgLine, SCHED_DONE,
+  analyzeFilter, chooseClaude, chunk, summarizeItemScan, statusFieldState, summarizeComments, mutateNodeId, classifyPartial, diagnoseDataDir, describeStepFailure, resolveDiagnoseGhHost, localAppDataState, countAfter, pickTimeProbe, describeTaskResult, schedulerDeadlineMs, schedulerArgLine, SCHED_DONE,
 } from "./checks.mjs";
 import { runAiCheckChild } from "./ai-check-child.mjs";
 
@@ -165,7 +166,7 @@ function checkSqliteFile() {
   if (ok) say("node:sqlite file", "OK", `WAL ghi/đọc/xoá được trong thư mục dữ liệu (${tag})`);
 }
 
-// ---------- GitHub (GHES qua GH_HOST) ----------
+// ---------- GitHub (GHES qua GH_HOST / ghHost) ----------
 function gql(query, vars) {
   const args = ["api", "graphql", "-f", `query=${query.replace(/\s+/g, " ")}`];
   for (const [k, v] of Object.entries(vars)) args.push(typeof v === "number" ? "-F" : "-f", `${k}=${v}`);
@@ -182,12 +183,14 @@ function gql(query, vars) {
 }
 
 function checkGitHub() {
-  const host = process.env.GH_HOST;
-  if (!host) {
-    say("GH_HOST", "FAIL", "chưa đặt biến môi trường GH_HOST");
+  const found = resolveDiagnoseGhHost(process.env, process.platform, homedir(), (p) => readFileSync(p, "utf8"));
+  if (found.error) {
+    say("GH_HOST", "FAIL", found.error === "invalid" ? "khoá ghHost trong config.json sai định dạng (chỉ tên máy chủ, có thể kèm cổng)" : "chưa có: thêm khoá ghHost vào config.json hoặc đặt biến môi trường GH_HOST");
     return false;
   }
-  say("GH_HOST", "OK", host === "github.com" ? "github.com" : "đã đặt (GHES)");
+  const { host, source } = found;
+  process.env.GH_HOST = host; // mọi lần gọi gh sau đây (runSync) nhận đúng máy chủ
+  say("GH_HOST", "OK", (host === "github.com" ? "github.com" : "đã đặt (GHES)") + (source === "config" ? ", từ config.json" : ""));
 
   const auth = runSync("gh", ["auth", "status", "--hostname", host]);
   const authText = `${auth.out}\n${auth.err}`;

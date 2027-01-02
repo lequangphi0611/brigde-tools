@@ -1,6 +1,6 @@
 # diagnose
 
-Kiểm tra M0 trên máy Windows thật: GHES qua `GH_HOST`, Projects v2, `claude -p`, Task Scheduler và toast. Node thuần, **không cần `pnpm install`**: giải nén zip là chạy được ngay. Riêng mục `ai-check` (072: gọi thử LiteLLM bằng base URL + key đã lưu của app, `GET /v1/models`) chạy lệnh tsx `apps/app/src/cli/ai-check/main.ts` nên **cần `pnpm install`** (hoặc chạy ở thư mục bản cài); thiếu thì in `ai-check SKIP needs_pnpm_install`, phần còn lại vẫn chạy.
+Kiểm tra M0 trên máy Windows thật: GHES qua `GH_HOST` hoặc khoá `ghHost`, Projects v2, `claude -p`, Task Scheduler và toast. Node thuần, **không cần `pnpm install`**: giải nén zip là chạy được ngay. Riêng mục `ai-check` (072: gọi thử LiteLLM bằng base URL + key đã lưu của app, `GET /v1/models`) chạy lệnh tsx `apps/app/src/cli/ai-check/main.ts` nên **cần `pnpm install`** (hoặc chạy ở thư mục bản cài); thiếu thì in `ai-check SKIP needs_pnpm_install`, phần còn lại vẫn chạy.
 
 Output chỉ gồm trạng thái, phiên bản, số đếm và mã lỗi, không có hostname, owner hay nội dung issue, nên có thể gõ lại để gửi đi. `--raw` in lỗi gốc, chỉ dùng để tự đọc trên máy, **không gửi đi**.
 
@@ -10,6 +10,8 @@ Output chỉ gồm trạng thái, phiên bản, số đếm và mã lỗi, khôn
 - (Tuỳ chọn) `config/claude-cli.local.json` (chép từ `config/claude-cli.example.json`). Không có file này thì lệnh tìm `claude` trong PATH.
 
 ## Chạy (PowerShell, ở thư mục gốc repo)
+
+Máy chủ GitHub lấy từ biến `GH_HOST`; không đặt thì lệnh đọc khoá `ghHost` trong `<dataDir>\config.json`. Các lệnh `gh` gõ tay bên dưới vẫn cần tên máy chủ.
 
 ```powershell
 $env:GH_HOST = "<host GHES>"

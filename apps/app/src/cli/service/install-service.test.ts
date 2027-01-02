@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { InstallService, type InstallEnvironment, type InstallRequest } from "./install-service.ts";
 import { TASK_NAME } from "./domain/task-definition.ts";
 import { makeFakes } from "./testing/setup.ts";
+import { GH_HOST_UNSET_HINT } from "../../shared/infrastructure/gh-host.ts";
 
 const SOURCE = "C:\\Users\\an\\Downloads\\brigde-tools-main";
 const DATA_DIR = "C:\\Users\\an\\AppData\\Local\\gh-issue-translator";
@@ -50,7 +51,6 @@ describe("InstallService: kiểm trước (AC-6)", () => {
     ["không phải Windows", { platform: "linux" }, {}, () => {}, "[service] FAIL install unsupported_platform"],
     ["không qua pnpm", { env: { ...ENV.env, npm_execpath: undefined } }, {}, () => {}, "[service] FAIL install not_via_pnpm"],
     ["npm_execpath .cmd", { env: { ...ENV.env, npm_execpath: "C:\\pnpm\\pnpm.cmd" } }, {}, () => {}, "[service] FAIL install not_via_pnpm"],
-    ["GH_HOST trống", { env: { ...ENV.env, GH_HOST: " " } }, {}, () => {}, "[service] FAIL install gh_host_unset"],
     ["không có config.json", {}, {}, (s) => s.files.files.delete(path.join(DATA_DIR, "config.json")), "[service] FAIL install config_missing"],
     ["config.json sai", {}, {}, (s) => s.files.files.set(path.join(DATA_DIR, "config.json"), '{"pollIntervalMin":0}'), "[service] FAIL install config_invalid field=pollIntervalMin"],
     ["APP_DATA_DIR tương đối", { env: { ...ENV.env, APP_DATA_DIR: "rel" } }, {}, () => {}, "[service] FAIL install config_invalid field=APP_DATA_DIR"],
@@ -77,6 +77,47 @@ describe("InstallService: kiểm trước (AC-6)", () => {
   it("dừng ở lỗi đầu tiên theo thứ tự bảng", async () => {
     const s = setup({ platform: "linux", env: {} });
     expect((await s.run({ dir: "x", port: 1 })).lines).toEqual(["[service] FAIL install unsupported_platform"]);
+  });
+});
+
+describe("InstallService: máy chủ GitHub từ config.json (181)", () => {
+  const noEnv = { env: { ...ENV.env, GH_HOST: undefined } };
+  const UNSET = ["[service] FAIL install gh_host_unset", `[service] ${GH_HOST_UNSET_HINT}`];
+  const configFile = path.join(DATA_DIR, "config.json");
+
+  it.each<[string, Partial<InstallEnvironment>, string | null]>([
+    ["không biến, config không có khoá", noEnv, "{}"],
+    ["biến toàn khoảng trắng", { env: { ...ENV.env, GH_HOST: " " } }, "{}"],
+    ["không biến, thiếu config.json", noEnv, null],
+    ["không biến, config hỏng", noEnv, "{nope"],
+    ["không biến, APP_DATA_DIR tương đối", { env: { ...ENV.env, GH_HOST: undefined, APP_DATA_DIR: "rel" } }, "{}"],
+  ])("AC-3: %s: gh_host_unset kèm dòng chỉ khoá ghHost, exit 2, không ghi gì", async (_n, env, content) => {
+    const s = setup(env);
+    if (content === null) s.files.files.delete(configFile);
+    else s.files.files.set(configFile, content);
+    expect(await s.run()).toEqual({ lines: UNSET, exitCode: 2 });
+    expect(writtenAnything(s)).toBe(false);
+  });
+
+  it.each([ENV.env, noEnv.env])("AC-4: ghHost sai: config_invalid field=ghHost, không in giá trị %#", async (env) => {
+    const s = setup({ env });
+    s.files.files.set(configFile, '{"ghHost":"https://secret.example"}');
+    expect(await s.run()).toEqual({ lines: ["[service] FAIL install config_invalid field=ghHost"], exitCode: 2 });
+    expect(writtenAnything(s)).toBe(false);
+  });
+
+  it("AC-5: chỉ có config.json: cài được, service.json không ghi GH_HOST", async () => {
+    const s = setup(noEnv);
+    s.files.files.set(configFile, '{"ghHost":"ghes.example"}');
+    expect((await s.run()).exitCode).toBe(0);
+    expect(JSON.parse(s.files.readText(`${ROOT}\\service.json`)).env).toEqual({});
+  });
+
+  it("AC-5: phiên cài có GH_HOST: service.json ghi như cũ, dù config có ghHost", async () => {
+    const s = setup();
+    s.files.files.set(configFile, '{"ghHost":"other.example"}');
+    expect((await s.run()).exitCode).toBe(0);
+    expect(JSON.parse(s.files.readText(`${ROOT}\\service.json`)).env).toEqual({ GH_HOST: "gh.corp" });
   });
 });
 

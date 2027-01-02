@@ -1623,7 +1623,7 @@ export interface RealWiring {
   log?: (line: string) => void;
   /** Đường dẫn file log hiển thị ở trang tình trạng (009 Phần B); bỏ trống thì `null`. */
   logFile?: string;
-  /** `GH_HOST` để so với URL issue (mặc định đọc từ env; `startup` đã bắt buộc có). */
+  /** Máy chủ GitHub do `startup` chọn (181): so với URL và truyền cho `gh` qua `GH_HOST`; vắng thì `gh` kế thừa môi trường. */
   ghHost?: string;
   /** Cấu hình `gh` (test trỏ tới fake-gh mức process). */
   gh?: Partial<GhCliConfig>;
@@ -2212,7 +2212,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
   const { config, storage } = real;
   const clock = systemClock;
-  const ghGateway = buildRealGitHubGateway(real.gh ?? {});
+  const ghHost = real.ghHost ?? "";
+  const ghGateway = buildRealGitHubGateway(ghHost ? { ...real.gh, env: { ...real.gh?.env, GH_HOST: ghHost } } : (real.gh ?? {}));
   const log = real.log ?? ((line: string) => console.log(line));
   const trackingRepository = new SqliteTrackingRepository(storage);
   const buildInfo = real.buildInfo ?? readBuildInfo();
@@ -2238,7 +2239,6 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 229: issue đã đóng từ trước khi có "Đóng từ lúc" thì tính từ lần khởi động này (kể cả issue đã rời board, poll không thấy nữa).
   new StartClosedSince({ repository: trackingRepository, unitOfWork, clock, log }).run();
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub, errors: errors.api.reporter });
-  const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   // 087: một khoá chủ + một cipher cho cả process (kernel), mọi loại bí mật dùng chung; tên/vị trí file không đổi.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
