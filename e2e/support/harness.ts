@@ -137,6 +137,8 @@ export interface JiraWorklogSeed {
    * cũng nhận để mô phỏng Jira trả sai dạng; ≤ 64 KiB khi `JSON.stringify`. Vắng = Jira không trả comment. Fake đọc như adapter thật.
    */
   comment?: unknown;
+  /** (204) Worklog giới hạn người xem, như Jira trả; vắng = không giới hạn. */
+  visibility?: { type: "role" | "group"; value: string };
 }
 /** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
 export interface JiraIssueSeed {
@@ -225,6 +227,45 @@ export interface JiraWriteRecord {
   body: unknown;
   query: string;
   asKey: string | null;
+}
+
+/** Một bước đọc một worklog theo id (204): `ok` đọc dữ liệu của fake; còn lại là lỗi của lần đọc đó. */
+export type JiraWorklogReadStep = { ok: true } | { status: number } | { unreachable: JiraUnreachable } | { notJira: true } | { redirect: number };
+/**
+ * Một bước sửa ngày worklog (204). `ok`: `keepStarted` = Jira trả 2xx mà không đổi ngày; `timeSpentSeconds` / `comment` = Jira đổi
+ * luôn giờ hay mô tả. Bước lỗi có `applied: true` = Jira **đã** sửa rồi mới lỗi (vd. mất phản hồi).
+ */
+export type JiraWorklogEditStep =
+  | { ok: true; keepStarted?: true; timeSpentSeconds?: number; comment?: unknown }
+  | { status: number; errorMessages?: string[]; errors?: Record<string, string>; applied?: true }
+  | { unreachable: JiraUnreachable; applied?: true }
+  | { notJira: true; applied?: true }
+  | { redirect: number; applied?: true };
+/** Một bước xoá một worklog (207). Bước lỗi có `applied: true` = Jira **đã** xoá rồi mới lỗi. */
+export type JiraWorklogDeleteStep =
+  | { ok: true }
+  | { status: number; errorMessages?: string[]; errors?: Record<string, string>; applied?: true }
+  | { unreachable: JiraUnreachable; applied?: true }
+  | { notJira: true; applied?: true }
+  | { redirect: number; applied?: true };
+/** Một lần app gọi `deleteWorklog` (207), mọi kết quả. */
+export interface JiraWorklogDeleteRecord {
+  issueKey: string;
+  worklogId: string;
+  asKey: string | null;
+}
+/** Thân `POST /__test__/worklog-assistant/jira/worklog-edits` (204): thay **toàn bộ** kịch bản đọc/sửa của token; hàng đợi hết → `ok`. */
+export interface JiraWorklogEditsScript {
+  token: string;
+  reads?: JiraWorklogReadStep[];
+  steps?: JiraWorklogEditStep[];
+  /** (207) */
+  deletes?: JiraWorklogDeleteStep[];
+}
+/** `GET` cùng đường dẫn (204): số lần đọc một worklog và mọi lần sửa từ lần reset gần nhất; `body` nguyên văn (`{ started }`). */
+export interface JiraWorklogEdits {
+  reads: number;
+  edits: Array<{ issueKey: string; worklogId: string; body: unknown; asKey: string | null }>;
 }
 
 /** Lý do lỗi một bước của AI giả soạn nháp (095 D-10), cùng giá trị `AiCallFailure.reason` mà fake ném. */
@@ -397,6 +438,15 @@ export interface UsagePeak {
   at: string;
 }
 
+/** 224: số đếm lượt dùng cần dựng cho một người (theo username), một tool, một ngày VN. */
+export interface SeedUsageDay {
+  username: string;
+  tool: string;
+  day: string;
+  opens?: number;
+  actions?: number;
+}
+
 /** 221: một dòng chi tiết lỗi; `userId` là `null` khi lỗi không của ai, `source` là đường route, tên tiến trình hay vị trí trong file JS. */
 export interface ErrorEventRow {
   day: string;
@@ -412,6 +462,78 @@ export interface ErrorEventRow {
 /** 221: số đếm lỗi của một ngày VN. */
 export type ErrorDayRow = Pick<ErrorEventRow, "day" | "userId" | "tool" | "kind" | "code" | "count">;
 
+/** 225: một dòng chi tiết lỗi dựng sẵn; `username: null` = việc nền của app; `at`, `until` là ISO UTC trong cùng một ngày VN. */
+export interface SeedError {
+  username: string | null;
+  tool: string;
+  kind: "system" | "external" | "web" | "input";
+  /** Mã đúng như lưu: `mã` hoặc `mã:lý_do`. */
+  code: string;
+  source?: string;
+  at: string;
+  until?: string;
+  count?: number;
+}
+
+/** 226: một chuỗi số đo tốc độ cần dựng; `at` là ISO UTC, `times` lần giống nhau (mặc định 1). */
+export interface SeedTiming {
+  at: string;
+  tool: string;
+  /** `request`: `name` là đường route. `external`: `name` là `github|jira|slack|ai`. `wait`: `translate` (hàng đợi dịch) hoặc `stall` (app đứng). */
+  kind: "request" | "external" | "wait";
+  name: string;
+  ms: number;
+  outcome?: "ok" | "failed" | "limited";
+  times?: number;
+}
+/** 226: một lần đọc số của máy; dung lượng tính bằng byte. */
+export interface SeedMachineReading {
+  at: string;
+  cpuPercent: number | null;
+  ramUsedBytes: number;
+  ramTotalBytes: number;
+  appRamBytes: number;
+  diskFreeBytes: number | null;
+  diskTotalBytes: number | null;
+}
+
+/** 223: cách chọn người nhận khi test gửi tin; `people` theo username (harness đổi sang id). */
+export type SeedMessageTo = { kind: "people"; usernames: string[] } | { kind: "tool"; tool: string } | { kind: "everyone" };
+/** 234: việc một tin nói tới, đúng dạng `about` của `POST /api/admin/messages`. `to: null` = lúc gửi vẫn đang hỏng. */
+export type SeedAbout =
+  | { kind: "outage"; service: "github" | "jira" | "slack" | "ai"; from: string; to: string | null }
+  | { kind: "error"; tool: string; code: string };
+export interface SentMessageRow {
+  id: number;
+  level: "info" | "important";
+  body: string;
+  recipients: number;
+  read: number;
+  recalled: { at: string; by: string | null } | null;
+  /** 234: việc tin nói tới; tin thường là `null`. */
+  about: SeedAbout | null;
+}
+
+/** 230: một lượt dọn nội dung issue đã đóng (`lastRun` của `GET /api/issue-cleanup`). */
+export interface IssueCleanupRun {
+  startedAt: string;
+  finishedAt: string;
+  cleaned: number;
+  bytes: number;
+  cacheEntries: number;
+  cacheBytes: number;
+  unconfirmed: number;
+  githubFailed: string | null;
+}
+/** 230: phần của `GET /api/issue-cleanup/preview` mà Given cần. */
+export interface IssueCleanupPreview {
+  previewId: string;
+  issues: Array<{ id: string; askGitHub: boolean }>;
+  bytes: number;
+  cache: { entries: number; bytes: number };
+  kept: Record<string, number>;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -423,6 +545,20 @@ export class Harness {
   }
   async setClock(nowIso: string) {
     await this.api.post("/__test__/clock", { data: { now: nowIso } });
+  }
+  /** 225: thêm thẳng các dòng lỗi (và số đếm ngày) ở giờ bất kỳ, không gộp. Một dòng sai thì 400, không ghi gì → throw. */
+  async seedErrors(events: SeedError[]) {
+    const data = events.map(({ code: full, ...event }) => {
+      const [code, detail] = full.split(":");
+      return { ...event, code, ...(detail === undefined ? {} : { detail }) };
+    });
+    const res = await this.api.post("/__test__/errors", { data: { events: data } });
+    pushOk(res, "POST /__test__/errors");
+  }
+  /** 226: thêm thẳng số đo tốc độ và số của máy ở giờ bất kỳ. Một dòng sai thì 400, không ghi gì → throw. Mỗi lần gọi tối đa 1000 số đo, 400 lần đọc máy. */
+  async seedSpeed(data: { timings?: SeedTiming[]; machine?: SeedMachineReading[] }) {
+    const res = await this.api.post("/__test__/speed", { data });
+    pushOk(res, "POST /__test__/speed");
   }
   /** Chạy một chu kỳ poll (005b); trả `PollReport`. Chu kỳ đầu sau reset là BASELINE. */
   async runPoll(): Promise<{ status: string; stats?: Record<string, unknown>; cause?: unknown; projects?: Array<{ seq: number; projectId: string; report: { status: string } }> }> {
@@ -685,6 +821,29 @@ export class Harness {
     return worklogReads;
   }
   /**
+   * 204: đặt (thay) kịch bản đọc và sửa một worklog của một token. Route chưa có hoặc body sai → throw.
+   */
+  async setJiraWorklogEdits(script: JiraWorklogEditsScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/worklog-edits", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/worklog-edits");
+  }
+  /** 204: `{ reads, edits }` của lần đọc/sửa một worklog từ lần `reset` gần nhất. Sai dạng → throw. */
+  async jiraWorklogEdits(): Promise<JiraWorklogEdits> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira/worklog-edits");
+    pushOk(res, "GET /__test__/worklog-assistant/jira/worklog-edits");
+    const body = (await res.json()) as Partial<JiraWorklogEdits>;
+    if (typeof body.reads !== "number" || !Array.isArray(body.edits)) throw new Error("GET /__test__/worklog-assistant/jira/worklog-edits sai dạng");
+    return { reads: body.reads, edits: body.edits };
+  }
+  /** 207: mọi lần app gọi `deleteWorklog` từ lần `reset` gần nhất, theo thứ tự. Route chưa có hoặc sai dạng → throw. */
+  async jiraWorklogDeletes(): Promise<JiraWorklogDeleteRecord[]> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira/worklog-deletes");
+    pushOk(res, "GET /__test__/worklog-assistant/jira/worklog-deletes");
+    const { deletes } = (await res.json()) as { deletes?: unknown };
+    if (!Array.isArray(deletes)) throw new Error("GET /__test__/worklog-assistant/jira/worklog-deletes sai dạng");
+    return deletes as JiraWorklogDeleteRecord[];
+  }
+  /**
    * 092 (D-11): bật/tắt tự đếm ngày thiếu của nhánh fake (`ShortDayTracker.autoRefresh`). Tắt: không bao giờ tự đọc Jira để
    * đếm (`GET /api/worklog-assistant/reminder` trả bản đếm còn tươi nếu có, không thì `counting`). Mặc định (sau `reset`) tắt,
    * để số lần đọc Jira của 090/091 giữ nguyên. Không phát tín hiệu đẩy. Route chưa có hoặc body sai → throw.
@@ -767,6 +926,13 @@ export class Harness {
       throw new Error("POST /__test__/worklog-assistant/edit-examples sai dạng (harness 099)");
     }
     return ids as number[];
+  }
+  /**
+   * 205/206: chạy một vòng tự log tại giờ hiện tại của đồng hồ (app fake không có bộ hẹn giờ riêng). Chờ vòng xong. Route chưa có → throw.
+   */
+  async runAutoLog() {
+    const res = await this.api.post("/__test__/worklog-assistant/auto-log/run");
+    pushOk(res, "POST /__test__/worklog-assistant/auto-log/run");
   }
   /**
    * 096 (Harness 1): thêm ticket vào tập ticket của một token (`{ token, issues }`) hoặc đặt kịch bản `readIssue` cho một khoá
@@ -920,11 +1086,94 @@ export class Harness {
     pushOk(res, "GET /__test__/usage");
     return res.json();
   }
+  /** 224: cộng số đếm lượt dùng của ngày VN bất kỳ. Ngày được cấp tool thì lấy theo đồng hồ lúc `setAccess`. */
+  async seedUsage(days: SeedUsageDay[]) {
+    const res = await this.api.post("/__test__/usage", { data: { days } });
+    pushOk(res, "POST /__test__/usage");
+  }
   /** 221: mọi lỗi từ lần `reset` gần nhất (ghi ngay các lỗi đang chờ rồi mới đọc), mới nhất trước. */
   async errors(): Promise<{ events: ErrorEventRow[]; days: ErrorDayRow[] }> {
     const res = await this.api.get("/__test__/errors");
     pushOk(res, "GET /__test__/errors");
     return res.json();
+  }
+  // 223, 233: Given về tin nhắn đi qua đúng API thật của app, bằng một phiên mới của người làm (không phải route `/__test__`).
+  private async messagingCall<T>(username: string, method: "GET" | "POST" | "PUT", path: string, data?: unknown): Promise<T> {
+    const { cookieName, token } = await this.createSession(username);
+    const res = await this.api.fetch(path, { method, headers: { cookie: `${cookieName}=${token}` }, ...(data === undefined ? {} : { data }) });
+    if (!res.ok()) throw new Error(`${method} ${path} (${username}) failed: ${res.status()} ${await res.text()}`);
+    return res.json() as Promise<T>;
+  }
+  /** Id của một tài khoản chưa khoá, khác `fake-user` (lấy từ danh sách người gửi được). */
+  async userIdOf(username: string, asAdmin = "fake-user"): Promise<number> {
+    const { people } = await this.messagingCall<{ people: Array<{ userId: number; username: string }> }>(asAdmin, "GET", "/api/admin/messages/audiences");
+    const found = people.find((p) => p.username === username);
+    if (!found) throw new Error(`không có tài khoản gửi được tên ${username}`);
+    return found.userId;
+  }
+  /** Gửi tin thật bằng admin `from` (mặc định `fake-user`); trả id tin. */
+  async sendMessage(input: { to: SeedMessageTo; level: "info" | "important"; body: string; about?: SeedAbout }, from = "fake-user"): Promise<number> {
+    const to = input.to.kind === "people" ? { kind: "people", userIds: await Promise.all(input.to.usernames.map((u) => this.userIdOf(u))) } : input.to;
+    const { message } = await this.messagingCall<{ message: SentMessageRow }>(from, "POST", "/api/admin/messages", { to, level: input.level, body: input.body, ...(input.about ? { about: input.about } : {}) });
+    return message.id;
+  }
+  /** Người nhận `username` bấm "Đã hiểu" tin quan trọng `id`. */
+  async ackMessage(username: string, id: number): Promise<void> {
+    await this.messagingCall(username, "POST", `/api/messages/${id}/ack`, {});
+  }
+  async recallMessage(id: number, by = "fake-user"): Promise<void> {
+    await this.messagingCall(by, "POST", `/api/admin/messages/${id}/recall`, {});
+  }
+  /** Mục Đã gửi như server đang giữ (mới nhất trước). */
+  async sentMessages(): Promise<SentMessageRow[]> {
+    return (await this.messagingCall<{ messages: SentMessageRow[] }>("fake-user", "GET", "/api/admin/messages")).messages;
+  }
+  /** Username những người nhận tin `id`, tách theo đã đọc hay chưa (đã xếp theo chữ). */
+  async messageReaders(id: number): Promise<{ read: string[]; unread: string[] }> {
+    const { recipients } = await this.messagingCall<{ recipients: Array<{ username: string; read: boolean }> }>("fake-user", "GET", `/api/admin/messages/${id}/recipients`);
+    const pick = (read: boolean) => recipients.filter((r) => r.read === read).map((r) => r.username).sort();
+    return { read: pick(true), unread: pick(false) };
+  }
+  /** Số tin chưa đọc server đang tính cho `username`. */
+  async unreadMessageCount(username: string): Promise<number> {
+    return (await this.messagingCall<{ count: number }>(username, "GET", "/api/messages/unread")).count;
+  }
+  /** Admin khoá tài khoản (route thật của màn Thành viên). */
+  async lockAccount(username: string): Promise<void> {
+    await this.messagingCall("fake-user", "POST", `/api/admin/members/${await this.userIdOf(username)}/lock`, {});
+  }
+  /** 227: chạy một lượt xét việc nặng như nhịp 5 phút của app thật; trả số việc vừa báo. Thông báo đọc bằng `toasts()`. */
+  async checkAttention(): Promise<number> {
+    const res = await this.api.post("/__test__/attention/check");
+    pushOk(res, "POST /__test__/attention/check");
+    return ((await res.json()) as { notified: number }).notified;
+  }
+  /** 230: chạy một lượt dọn nội dung issue đã đóng (app fake không tự dọn); `null` = đang tắt. */
+  async runIssueCleanup(): Promise<IssueCleanupRun | null> {
+    const res = await this.api.post("/__test__/issue-cleanup");
+    pushOk(res, "POST /__test__/issue-cleanup");
+    return ((await res.json()) as { run: IssueCleanupRun | null }).run;
+  }
+  // 230: Given về luật dọn, Ghim, Quan tâm và tạm dừng quét đi qua đúng API thật của app, bằng một phiên mới của admin.
+  async previewIssueCleanup(days: number): Promise<IssueCleanupPreview> {
+    return this.messagingCall("fake-user", "GET", `/api/issue-cleanup/preview?days=${days}`);
+  }
+  /** Bật (hoặc đổi số ngày) với đúng danh sách server đang thấy. */
+  async enableIssueCleanup(afterDays: number): Promise<void> {
+    const { previewId } = await this.previewIssueCleanup(afterDays);
+    await this.messagingCall("fake-user", "PUT", "/api/issue-cleanup", { enabled: true, afterDays, previewId });
+  }
+  async issueCleanupRule(): Promise<{ afterDays: number } | null> {
+    return (await this.messagingCall<{ rule: { afterDays: number } | null }>("fake-user", "GET", "/api/issue-cleanup")).rule;
+  }
+  async pinIssue(issueId: string): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/issues/${issueId}/inbox-pin`, { pinned: true });
+  }
+  async markInterested(issueId: string): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/issues/${issueId}/interest`, { interested: true });
+  }
+  async pauseBoardScan(seq: number): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/projects/${seq}/scan`, { paused: true });
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

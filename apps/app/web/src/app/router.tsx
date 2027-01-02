@@ -8,6 +8,7 @@ import { adminRouteTarget, toolAccessTarget } from "./identity/tool-access.ts";
 import { landingGuard, sessionGuard } from "./identity/root-guard.ts";
 import { adminRoutes } from "./admin/routes.ts";
 import { identityRoutes } from "./identity/routes.ts";
+import { operationsRoutes } from "./operations/routes.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
 import { worklogAssistantRoutes } from "../tools/worklog-assistant/routes.ts";
 import { todoRoutes } from "../tools/todo/routes.ts";
@@ -42,7 +43,7 @@ function RouteError(props: ErrorComponentProps) {
   return <ErrorComponent {...props} />;
 }
 
-export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes, ...worklogAssistantRoutes, ...todoRoutes, ...slackCatchupRoutes]);
+export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...operationsRoutes, ...translatorRoutes, ...worklogAssistantRoutes, ...todoRoutes, ...slackCatchupRoutes]);
 
 export const router = createRouter({
   routeTree,

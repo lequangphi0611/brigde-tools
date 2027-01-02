@@ -2,7 +2,7 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { queryClient } from "../query-client.ts";
 import { routeTree } from "../router.tsx";
-import { isNewOpen, reportedScreen, ROUTE_USAGE, screenOf } from "./screen.ts";
+import { isNewOpen, reportedScreen, ROUTE_USAGE, screenOf, usageBody } from "./screen.ts";
 
 async function screenAt(path: string) {
   const router = createRouter({ routeTree, context: { queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
@@ -22,7 +22,7 @@ describe("route → tool được báo (220)", () => {
     for (const [id, tool] of Object.entries(ROUTE_USAGE)) {
       const config = id === "/worklog-assistant/admin" || id === "/slack-catchup/admin";
       const first = id.split("/")[1] ?? "";
-      const platform = ["setup", "login", "change-password", "account", "invite", "admin"].includes(first);
+      const platform = ["setup", "login", "change-password", "account", "messages", "invite", "admin"].includes(first);
       const owner = ["worklog-assistant", "todo", "slack-catchup"].includes(first) ? first : "translator";
       expect([id, tool]).toEqual([id, config || platform ? null : owner]);
     }
@@ -33,6 +33,7 @@ describe("screenOf", () => {
   it("màn của tool, kèm issue trong khung đọc", async () => {
     expect(await screenAt("/todo")).toEqual({ tool: "todo", path: "/todo" });
     expect(await screenAt("/queue?issue=I_A")).toEqual({ tool: "translator", path: "/queue", issue: "I_A" });
+    expect(await screenAt("/queue")).toEqual({ tool: "translator", path: "/queue" });
     expect(await screenAt("/issues/I_kwDO%3D%3D")).toMatchObject({ tool: "translator" });
     expect(await screenAt("/slack-catchup/memos/3")).toEqual({ tool: "slack-catchup", path: "/slack-catchup/memos/3" });
   });
@@ -52,6 +53,29 @@ describe("screenOf", () => {
     const leaf = { routeId: "/todo", pathname: "/todo", search: {} };
     expect(screenOf("/todo", [{ ...leaf, status: "error" }])).toBeNull();
     expect(screenOf("/todo", [{ ...leaf, status: "notFound" }])).toBeNull();
+  });
+});
+
+describe("board và issue được báo (228)", () => {
+  const leaf = (routeId: string, search: object = {}, params: object = {}) => [{ routeId, pathname: routeId, search, params, status: "success" }];
+  const body = (routeId: string, search?: object, params?: object) => JSON.parse(usageBody(screenOf(routeId, leaf(routeId, search, params))!)) as unknown;
+
+  it("Inbox, Backlog: board trên đường dẫn hoặc board đang xem; khung đọc mở thì kèm issue", () => {
+    expect(body("/")).toEqual({ tool: "translator", board: "viewing" });
+    expect(body("/backlog", { project: 3 })).toEqual({ tool: "translator", board: 3 });
+    expect(body("/", { issue: "I_A" })).toEqual({ tool: "translator", board: "viewing", issue: "I_A" });
+  });
+  it("trang issue gửi issue; màn khác chỉ gửi issue khi khung đọc mở", () => {
+    expect(body("/issues/$id", {}, { id: "I_S" })).toEqual({ tool: "translator", issue: "I_S" });
+    expect(body("/queue", { issue: "I_P" })).toEqual({ tool: "translator", issue: "I_P" });
+    for (const path of ["/queue", "/status", "/projects", "/onboarding"]) expect(body(path)).toEqual({ tool: "translator" });
+  });
+  it("tool khác không gửi gì thêm", () => {
+    expect(body("/todo", { issue: "I_A" })).toEqual({ tool: "todo" });
+  });
+  it("issue quá dài, hay làm thân quá trần, thì bỏ trường issue", () => {
+    expect(body("/", { issue: "I".repeat(151) })).toEqual({ tool: "translator", board: "viewing" });
+    expect(body("/", { issue: "漢".repeat(100) })).toEqual({ tool: "translator", board: "viewing" });
   });
 });
 

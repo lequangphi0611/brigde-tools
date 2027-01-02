@@ -23,7 +23,7 @@ Bốn loại lỗi:
 
 - **Ghi gì:** giờ, người, tool, loại, mã lỗi, chỗ xảy ra (đường khai báo của route, tên tiến trình nền, hoặc vị trí trong file JS của app). **Không ghi:** nội dung, thông điệp lỗi, id issue, tên board, địa chỉ, thứ người dùng gõ.
 - **Không tính là lỗi:** chưa đăng nhập hoặc không có quyền (401, 403); đọc dữ liệu (`GET`) trả 4xx, vì đó thường là trạng thái bình thường như "chưa kết nối Jira"; request người dùng đã bỏ giữa chừng (trừ lỗi hệ thống); lỗi thao tác khi chưa biết là ai (đăng nhập sai, đăng ký bằng link mời).
-- **Lỗi do hệ ngoài thì tính cho hệ ngoài**, không tính là lỗi thao tác, dù người dùng là người bấm. Ngược lại, hệ ngoài từ chối vì token, key AI riêng hay ticket của chính người đó thì là lỗi thao tác. Giới hạn do app đặt (vd một lần đọc worklog có quá 50 ticket) là lỗi hệ thống.
+- **Lỗi do hệ ngoài thì tính cho hệ ngoài**, không tính là lỗi thao tác, dù người dùng là người bấm. Ngược lại, hệ ngoài từ chối vì token, key AI riêng hay ticket của chính người đó thì là lỗi thao tác. GitHub thì khác: app dùng một tài khoản chung, nên tài khoản đó mất đăng nhập hay thiếu scope là lỗi hệ ngoài, dù ai bấm. Tài khoản đó không thấy một board hay issue riêng thì GitHub chỉ nói "không tìm thấy", app không phân biệt được với địa chỉ sai, nên vẫn là lỗi thao tác. Giới hạn do app đặt (vd một lần đọc worklog có quá 50 ticket) là lỗi hệ thống.
 - **Một request tính mỗi lỗi một lần.** Log lô mười dòng mà Jira từ chối cả mười là một lỗi người dùng gặp, không phải mười.
 - **Lỗi không có người:** quét GitHub, dịch tự động, toast, sao lưu. Job dịch do member yêu cầu thì ghi cho member đó.
 - **Gộp:** cùng người, tool, loại, mã, chỗ, lặp lại trong 10 phút kể từ lần trước và cùng ngày VN thì là một dòng chi tiết, có lần đầu, lần cuối, số lần.
@@ -153,7 +153,8 @@ Mã lỗi (`code`) là `mã` hoặc `mã:lý_do`. Lỗi hệ ngoài luôn là `g
 | Dịch (`TranslationWorker`) | job hỏng hẳn; job phải chờ vì key; worker không đọc/ghi được DB. Lần hẹn thử lại thì không báo |
 | Toast (`ToastDispatcher`) | gửi hỏng |
 | Sao lưu (`PeriodicBackup`) | lượt sao lưu hỏng |
-| Log lô lên Jira (`LogDraftBatch`) | dòng Jira từ chối; dòng Jira đã ghi mà app không lưu được |
+| Log lô lên Jira (`DraftBatchWriter`, log tay và tự log) | dòng Jira từ chối; app không lưu được trước hay sau lần gửi |
+| Tự log tới giờ hẹn (`RunAutoLog`, 206) | mỗi ngày của một người chạy trong `within({ source: "auto-log", userId })`: mỗi lỗi một lần; lỗi bất ngờ là `auto_log_failed` |
 | AI của Worklog Assistant | lần gọi hỏng, với lý do thật (màn hình chỉ nói "hỏng" khi do key chung); nháp quá trần nên app không gọi AI (`ai_failed` loại hệ thống) |
 | Danh sách channel, memo của Slack Catchup | Slack hoặc AI hỏng; memo hỏng hoặc chỉ xong một phần |
 
@@ -213,3 +214,4 @@ Không.
 | 6b Có gì mới | 2026-12-30 | `whats-new-writer`: không có note; orchestrator sửa câu chữ |
 | 6 Review phần f, vòng 2 | 2026-12-30 | Độc lập: `reviewer` — APPROVED. Đã sửa 1 should-fix (khung stack Firefox, Safari có khoảng trắng trong tên hàm) và 2 nit; phần sửa này orchestrator tự soát |
 | 5 Verify phần f | 2026-12-30 | CI của PR #59 xanh toàn bộ ở `b54507d1`: typecheck, unit, khoá, migration, bundle, e2e. Đóng story |
+| Sửa sau khi đóng | 2026-12-30 | User duyệt: GitHub thiếu quyền (`scope_missing`) lúc người dùng bấm từng ghi là lỗi của app, nay là lỗi của GitHub như lúc quét. Sửa ở `apps/app/src/server/monitoring/api-error.ts`; test viết trước. Lỗi đã ghi từ trước không đổi |

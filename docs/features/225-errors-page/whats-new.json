@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn mở trang \"Lỗi\" trong nhóm \"Vận hành\" để xem hôm nay có bao nhiêu lỗi, lỗi đến từ đâu và ai đang gặp đi gặp lại."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Báo N người\" ở nguồn đang lỗi để mở tin soạn sẵn trong \"Nhắn tin\" cho những người bị ảnh hưởng."
+    }
+  ]
+}

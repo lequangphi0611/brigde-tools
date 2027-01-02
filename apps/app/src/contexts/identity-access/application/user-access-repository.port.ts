@@ -1,8 +1,14 @@
 import type { UserId } from "../domain/session.ts";
 import type { ProjectRef, ToolGrant } from "../domain/tool-access.ts";
 
+/** Phần chỉ đọc cho nơi cần biết ai được cấp tool từ khi nào (224). */
+export interface ToolGrantDates {
+  /** Mọi quyền tool đã lưu, mọi tài khoản, kèm lần được cấp gần nhất (ISO UTC; sửa quyền không đổi giờ này, 220). Không kiểm vai trò hay danh mục. */
+  toolGrantDates(): Array<{ readonly userId: UserId; readonly tool: string; readonly grantedAt: string }>;
+}
+
 /** Port: quyền truy cập tool và project được cấp (030). Đồng bộ (node:sqlite). */
-export interface UserAccessRepository {
+export interface UserAccessRepository extends ToolGrantDates {
   /** Quyền đã lưu của tài khoản, sắp theo `tool` rồi `project_id`. Không có → `[]`. `projects` luôn là mảng (rỗng nếu không có hàng project; tool `scope: "none"` do `ReadUserAccess` chuẩn hoá về `null`). Chỉ đọc. */
   grantsOf(userId: UserId): ToolGrant[];
   /** Thay toàn bộ quyền của tài khoản (xoá rồi ghi); `at` (ISO UTC từ `Clock`) là ngày cấp của tool chưa có; tool đã có giữ ngày cấp cũ (220). Gọi trong `UnitOfWork.run`. */

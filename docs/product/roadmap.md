@@ -119,7 +119,7 @@ Thứ tự làm (user chốt 2026-12-01; R1 chèn trước 011 ngày 2026-12-02)
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 017 | Tạm dừng toàn cục có hẹn giờ (1 giờ / hết ngày / đến khi bật lại); chỉ tắt toast; hết giờ thì tự bật lại, không bắn bù. Khác "tạm dừng hàng đợi dịch" của 006b (dừng dịch, không phải dừng toast) | Notification | có | S | 007 |
-| 018 | Unlisten / listen project: dừng poll và dịch; listen lại thì dịch bù và gom thành một toast tóm tắt. **(2026-12-29, epic app-operations)** listen lại không báo dồn; giữ dữ liệu và quyền xem | Tracking | có | M | 013a |
+| 018 ✅ | Tạm dừng quét / quét lại một board (tên cũ: unlisten / listen project): dừng quét và dịch, giữ dữ liệu và quyền xem; quét lại thì dịch bù, không báo dồn và **không** có toast tóm tắt (epic app-operations 2026-12-29 thay câu cũ; chốt ở spec). Spec: `docs/features/018-pause-board-scan/spec.md` (phần server xong, màn hình 018f) | Tracking | có | M | 013a |
 | 019 | Listen / unlisten từng issue, kể cả listen riêng khi project tắt báo comment, và theo dõi thủ công issue đã đóng (quy tắc close của 005b bỏ qua issue đóng; listen riêng thì vẫn dịch/báo). Phần tối thiểu của unlisten issue (cờ trên issue, poller bỏ qua, theo dõi lại) đã có từ 006b; 019 mở rộng trên đó. 006b chọn: unlisten vẫn lấy chi tiết và lưu im lặng, theo dõi lại không dịch bù; 019 thêm dịch bù khi listen lại và nút bỏ theo dõi chủ động | Tracking | có | M | 018, 006b |
 
 ---
@@ -340,6 +340,21 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 | 128 ✅ | `pnpm verify` đỏ khi story ✅ ngoài tập miễn đóng băng lúc bật kiểm thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 122, 127 |
 | 129 ✅ | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 126 |
 
+## Log work đúng ngày, dễ soát, tự log theo giờ hẹn — epic worklog-auto-log (approved 2026-12-29)
+
+Chi tiết: [epics/worklog-auto-log.md](epics/worklog-auto-log.md). Giao mọi story trong một PR.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 200 ✅ | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
+| 201 ✅ | Bảng nháp hiện title ticket; ticket có nhiều dòng thì nói số dòng và tổng giờ; dòng gọn để đọc, bấm bút mới sửa; nháp tự lưu, có Hoàn tác. Vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
+| 202 ✅ | Tin nhắn thiếu ngày: tool tự để ngày, không hỏi lại; đổi ngày ở hộp xác nhận (đổi hướng 2026-12-29); vào ngày của bảng đang mở | Worklog | – | M | 095 |
+| 203 ✅ | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
+| 204 ✅ | Tick một hay nhiều worklog đã log rồi chuyển ngày một lần, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
+| 205 ✅ | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Mỗi người tự cấu hình của mình trong trang Worklog, gồm **ngưỡng tổng giờ của ngày** (đã log + nháp sạch, mặc định từ 6h, sửa được). Bảng nháp cho thấy sẽ tự log lúc nào và còn bao lâu, đã đủ ngưỡng chưa, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
+| 206 ✅ | Tới giờ hẹn, tổng giờ của ngày (đã log + nháp sạch) đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
+| 207 ✅ | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
+
 ---
 
 ## Chuyển sang Mac mini (user, 2026-12-24)
@@ -368,7 +383,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 
 ## Vận hành app khi dữ liệu và số người dùng tăng — epic app-operations (approved 2026-12-29)
 
-Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operations.md). Thứ tự: đo (220, 221, 222, 229) → nhìn và báo (223 → 224, 225, 226 → 227) → dọn dữ liệu (228, 018 → 230 → 231) → góp ý (232). Mỗi mốc một PR. 018 lấy từ M5, đổi một điểm: quét lại không báo dồn.
+Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operations.md). Thứ tự: đo (220, 221, 222, 229) → nhìn và báo (223, 233 → 224, 225, 226 → 227) → dọn dữ liệu (228, 018 → 230 → 231) → góp ý (232). Mỗi mốc một PR. 018 lấy từ M5, đổi một điểm: quét lại không báo dồn.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
@@ -376,14 +391,16 @@ Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operati
 | 221 ✅ | Ghi lỗi có giờ, người, tool, mã lỗi; gồm trang web hỏng ở máy member; tự xoá sau 30 ngày | đo vận hành (mới) | – | M | – |
 | 222 ✅ | Đo tốc độ theo giờ: request chậm, lần gọi hệ ngoài lỗi, thời gian chờ dịch; CPU, RAM, ổ đĩa, dung lượng DB theo ngày | đo vận hành (mới) | – | M | – |
 | 229 ✅ | Ghi lúc issue đóng. Issue đã đóng từ trước thì tính từ ngày bắt đầu ghi, để không dọn nhầm | Tracking | – | S | – |
-| 223 | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
-| 224 | Trang Mức sử dụng: tổng theo tool, Chưa bắt đầu, Lâu không dùng, Đang dùng | đo vận hành (mới) | có | M | 220, 223 |
-| 225 | Trang Lỗi, và lỗi của một người đặt cạnh sự cố cùng lúc | đo vận hành (mới) | có | M | 221, 222, 223 |
-| 226 | Trang Tốc độ và khối Máy chủ | đo vận hành (mới) | có | M | 220, 222, 223 |
-| 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | đo vận hành (mới) | có | M | 224, 225, 226 |
-| 228 | Trang Dữ liệu: loại nào chiếm chỗ, tốc độ tăng, board không ai mở | đo vận hành (mới) | có | M | 220, 222 |
-| 230 | Tự dọn nội dung issue đã đóng, có xem trước và xác nhận; đọc lại được từ GitHub | Tracking + Translation (phía app) | có | M | 228, 229 |
-| 231 | Dọn bộ đệm bản dịch cũ, theo cùng công tắc của 230 | Translation (phía app) | – | S | 230 |
+| 223 ✅ | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
+| 224 ✅ | Trang Mức sử dụng: tổng theo tool, Chưa bắt đầu, Lâu không dùng, Đang dùng | đo vận hành (mới) | có | M | 220, 223 |
+| 225 ✅ | Trang Lỗi, và lỗi của một người đặt cạnh sự cố cùng lúc | đo vận hành (mới) | có | M | 221, 222, 223 |
+| 226 ✅ | Trang Tốc độ và khối Máy chủ | đo vận hành (mới) | có | M | 220, 222, 223 |
+| 227 ✅ | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | đo vận hành (mới) | có | M | 224, 225, 226 |
+| 233 ✅ | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Làm trước màn hình của 223 | tin nhắn và góp ý (mới) | có | S | 223 |
+| 234 ✅ | Trang Lỗi, trang Tốc độ và trang Cần xử lý (227) biết sự cố đã được báo cho ai, lúc nào, để không báo trùng; kèm dấu ở đầu menu khi có việc nên làm ngay. Làm trước khi deploy mốc 2 | tin nhắn và góp ý, đo vận hành | có | S | 223, 225 |
+| 228 ✅ | Trang Dữ liệu: loại nào chiếm chỗ, tốc độ tăng, board không ai mở | đo vận hành (mới) | có | M | 220, 222 |
+| 230 ✅ | Tự dọn nội dung issue đã đóng, có xem trước và xác nhận; đọc lại được từ GitHub | Tracking + Translation (phía app) | có | M | 228, 229 |
+| 231 ✅ | Dọn bộ đệm bản dịch cũ, theo cùng công tắc của 230 | Translation (phía app) | – | S | 230 |
 | 232 | Nút Góp ý, Góp ý của tôi, trang Góp ý của admin | tin nhắn và góp ý (mới) | có | M | 223 |
 
 ## Đường cắt nếu cần ra MVP sớm hơn

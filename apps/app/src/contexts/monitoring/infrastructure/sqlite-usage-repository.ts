@@ -1,7 +1,7 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import type { VnDate } from "../../../shared/vn-date.ts";
 import type { UsageRepository } from "../application/usage-repository.port.ts";
-import type { UsageDay, UsagePeak, Use } from "../domain/usage.ts";
+import type { LastUse, UsageDay, UsagePeak, Use } from "../domain/usage.ts";
 
 /** Bảng `usage_day`, `usage_peak` (migration 0053). Nơi duy nhất ngoài migration nhắc tới hai bảng này. */
 export class SqliteUsageRepository implements UsageRepository {
@@ -36,6 +36,15 @@ export class SqliteUsageRepository implements UsageRepository {
       .prepare("SELECT day, user_id, tool, opens, actions FROM usage_day WHERE day >= ? ORDER BY day DESC, user_id, tool")
       .all(from) as unknown as Array<{ day: VnDate; user_id: number; tool: string; opens: number; actions: number }>;
     return rows.map((r) => ({ day: r.day, userId: r.user_id, tool: r.tool, opens: r.opens, actions: r.actions }));
+  }
+
+  lastUses(): LastUse[] {
+    const rows = this.db.raw.prepare("SELECT user_id, tool, MAX(day) AS day FROM usage_day GROUP BY user_id, tool").all() as unknown as Array<{ user_id: number; tool: string; day: VnDate }>;
+    return rows.map((r) => ({ userId: r.user_id, tool: r.tool, day: r.day }));
+  }
+
+  firstDay(): VnDate | null {
+    return (this.db.raw.prepare("SELECT MIN(day) AS day FROM usage_day").get() as { day: VnDate | null }).day;
   }
 
   peaksSince(from: VnDate): UsagePeak[] {

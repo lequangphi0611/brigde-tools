@@ -12,7 +12,7 @@ const T2 = "2026-12-15T04:00:00.000Z";
 const READ = { readUpTo: "2026-12-15T02:00:00.000Z", unreadSince: null, assignedAt: null };
 
 /** Giả: khoá "dn-github" → u1 (đã khớp); mọi khoá khác không ai khớp. Ghi lại khoá được hỏi. */
-class Owners implements GitHubLoginOwners {
+class Owners implements Pick<GitHubLoginOwners, "matchedViewersOf"> {
   asked: string[][] = [];
   matchedViewersOf(keys: readonly string[]) {
     this.asked.push([...keys]);

@@ -54,11 +54,6 @@ export function DraftBoard({ date, nav, onGo, total, logged, loggedFetching, onL
             </Button>
           </span>
         )}
-        {nav.lockedByDirty ? (
-          <p className={`${styles.hint} t-meta`} data-testid="worklog-board-nav-hint">
-            {copy.board.navHint}
-          </p>
-        ) : null}
       </div>
 
       {total !== null ? (

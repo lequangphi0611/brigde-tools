@@ -14,6 +14,10 @@ export class SqliteConfiguredProjects implements ConfiguredProjects {
       number: p.number,
       statusField: p.statusField,
       closedStatuses: p.closedStatuses,
+      ...(p.scan.state === "paused" ? { paused: true as const } : {}),
+      ...(p.scan.state === "catching_up" ? { catchingUp: true as const } : {}),
+      ...(p.scan.resumedAt !== null ? { resumedAt: p.scan.resumedAt } : {}),
+      ...(p.baselinedAt === null ? { awaitingBaseline: true as const } : {}),
     }));
   }
 }

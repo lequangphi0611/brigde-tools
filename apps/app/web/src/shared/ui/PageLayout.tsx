@@ -20,7 +20,9 @@ export function PageLayout({ topbar, children, width = "full", ...rest }: PageLa
 }
 
 /** Tiêu đề trang đặt trong thanh trên (vd. "Inbox"). */
-export function TopbarTitle({ children, titleRef }: { readonly children: ReactNode; readonly titleRef?: Ref<HTMLHeadingElement> }) {
+export function TopbarTitle({ children, titleRef, heading = true }: { readonly children: ReactNode; readonly titleRef?: Ref<HTMLHeadingElement>; readonly heading?: boolean }) {
+  // `heading={false}`: trang đã có `h1` trong ruột (228: câu chính), chữ ở thanh trên chỉ là nhãn.
+  if (!heading) return <p className={`${styles.title} t-ui`}>{children}</p>;
   return <h1 ref={titleRef} className={`${styles.title} t-ui`} tabIndex={-1}>{children}</h1>;
 }
 

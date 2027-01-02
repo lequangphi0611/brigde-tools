@@ -7,8 +7,8 @@ export interface MyJiraLink {
   readonly jiraName: string;
 }
 
-/** Worklog là của chính người dùng (090 D-2): so `author.key`; Jira không trả `key` thì so `author.name`; thiếu cả hai → không. */
-function isMine(w: JiraWorklog, link: MyJiraLink): boolean {
+/** Worklog là của chính người dùng (090 D-2): so `author.key`; Jira không trả `key` thì so `author.name`; thiếu cả hai → không. Thuần. */
+export function isMyWorklog(w: Pick<JiraWorklog, "author">, link: MyJiraLink): boolean {
   if (w.author.key !== null) return w.author.key === link.jiraKey;
   return w.author.name !== null && w.author.name === link.jiraName;
 }
@@ -22,7 +22,7 @@ export function myWorklogsOf(worklogs: readonly JiraWorklog[], link: MyJiraLink,
   const end = vnDayBounds(range.to).end.getTime();
   return worklogs.filter((w) => {
     const t = Date.parse(w.startedAt); // ISO UTC đã chuẩn hoá bởi parseJiraDateTime
-    return isMine(w, link) && t >= start && t < end;
+    return isMyWorklog(w, link) && t >= start && t < end;
   });
 }
 

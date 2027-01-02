@@ -8,7 +8,11 @@ import {
   type JiraServerProbe,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogDelete,
+  type JiraWorklogEntryRead,
   type JiraWorklogRead,
+  type JiraWorklogStarted,
+  type JiraWorklogUpdate,
   type JiraWorklogWrite,
   type JqlWindow,
   type WorklogWriteRequest,
@@ -22,23 +26,31 @@ import {
   type CandidateIssue,
   type Classify,
   classifySent,
+  deleteResultOf,
+  entryReadOf,
   issueKeySegment,
   issueOf,
   issueReadStatusOf,
   isCount,
   JIRA_SEARCH_MAX_BODY_BYTES,
+  JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES,
   JIRA_WORKLOG_MAX_BODY_BYTES,
   parseJsonObject,
   readIssueWorklogs,
   summaryOfFields,
+  updateResultOf,
   whoAmIStatusOf,
+  WORKLOG_DELETE_QUERY,
+  WORKLOG_UPDATE_QUERY,
   type WorklogFailure,
   worklogFailureOf,
+  worklogIdSegment,
   worklogJqlOf,
   worklogPageQuery,
+  worklogStartedBodyOf,
   writeResultOf,
 } from "./jira-responses.ts";
-import { cloudAddWorklog, cloudListWorklogs, cloudReadIssue, type CloudSend, cloudWhoAmI } from "./cloud-jira-api.ts";
+import { cloudAddWorklog, cloudDeleteWorklog, cloudListWorklogs, cloudReadIssue, cloudReadWorklog, type CloudSend, cloudUpdateWorklogStarted, cloudWhoAmI } from "./cloud-jira-api.ts";
 import { callSignalOf, JIRA_MAX_BODY_BYTES, type JiraFetch, readSessionOf, type Sent, type SendHeaders, type SendRequest, sendJiraRequest } from "./jira-transport.ts";
 
 export { JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES };
@@ -185,6 +197,28 @@ export class HttpJiraGateway implements JiraGateway {
     const path = `${issuePath(key)}/worklog`;
     const sent = await this.send(baseUrl, path, { authorization: `Bearer ${auth}` }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "POST", json: worklogWriteBodyOf(request) });
     return writeResultOf(sent, key, jiraWorklogOf);
+  }
+
+  /** 204 D-2: đúng một `GET <baseUrl>/rest/api/2/issue/<KEY>/worklog/<ID>`, cùng rào của `readIssue`, thân ≤ 1 MiB. */
+  async readWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogEntryRead> {
+    if (typeof auth !== "string") return cloudReadWorklog(this.sendTo(baseUrl), auth, key, worklogId, opts);
+    const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}`;
+    return entryReadOf(await this.send(baseUrl, path, { authorization: `Bearer ${auth}` }, callSignalOf(opts), JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES), key, worklogId, jiraWorklogOf);
+  }
+
+  /** 204 D-2: đúng một `PUT <baseUrl>/rest/api/2/issue/<KEY>/worklog/<ID>?adjustEstimate=leave`, thân đúng khoá `started`. Không thử lại. */
+  async updateWorklogStarted(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, started: JiraWorklogStarted, opts: JiraCallOptions): Promise<JiraWorklogUpdate> {
+    if (typeof auth !== "string") return cloudUpdateWorklogStarted(this.sendTo(baseUrl), auth, key, worklogId, started, opts);
+    const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}${WORKLOG_UPDATE_QUERY}`;
+    const sent = await this.send(baseUrl, path, { authorization: `Bearer ${auth}` }, callSignalOf(opts), JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES, { method: "PUT", json: worklogStartedBodyOf(started) });
+    return updateResultOf(sent, key, worklogId, jiraWorklogOf);
+  }
+
+  /** 207: đúng một `DELETE <baseUrl>/rest/api/2/issue/<KEY>/worklog/<ID>?adjustEstimate=auto`, không thân. Không thử lại. */
+  async deleteWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogDelete> {
+    if (typeof auth !== "string") return cloudDeleteWorklog(this.sendTo(baseUrl), auth, key, worklogId, opts);
+    const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}${WORKLOG_DELETE_QUERY}`;
+    return deleteResultOf(await this.send(baseUrl, path, { authorization: `Bearer ${auth}` }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "DELETE" }));
   }
 
   /** Đúng một `GET <baseUrl><path>` cho `serverInfo`/`myself`/ticket (khung chung, ADR-0044), thân ≤ 64 KiB. */

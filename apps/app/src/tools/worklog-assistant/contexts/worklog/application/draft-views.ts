@@ -14,6 +14,16 @@ export interface DraftEntryView {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly fromAi: boolean;
+  /** (202) Chỉ có khi ngày của dòng do tool tự để (ngày đoán). */
+  readonly dateGuessed?: true;
+  /** (205) Chỉ có khi người dùng đang giữ lại dòng, không cho tự log. */
+  readonly held?: true;
+  /** (206) Chỉ có khi chưa rõ dòng đã lên Jira chưa. */
+  readonly uncertain?: true;
+  /** (206) Link ticket của dòng chưa rõ, để người dùng kiểm trên Jira; chỉ khi có ticket và đã đặt địa chỉ. */
+  readonly issueUrl?: string;
+  /** (206) Ticket đã gửi (ticket của `issueUrl`); "Hoàn tác" gửi lại nó. */
+  readonly uncertainTicket?: string;
 }
 
 /** Nháp một ngày gửi trình duyệt (`GET /drafts`, `PUT /drafts/:date`). */
@@ -25,8 +35,13 @@ export interface DraftDayView {
   readonly entries: readonly DraftEntryView[];
 }
 
-export function draftEntryViewOf(e: DraftEntry): DraftEntryView {
-  return { id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null };
+/** Link mở ticket trên Jira; `null` = chưa đặt địa chỉ. Composition root dựng. */
+export type IssueUrlOf = (ticket: string) => string | null;
+
+export function draftEntryViewOf(e: DraftEntry, issueUrlOf?: IssueUrlOf): DraftEntryView {
+  const sent = e.uncertain ? (e.uncertainTicket ?? null) : null;
+  const url = sent === null ? null : (issueUrlOf?.(sent) ?? null);
+  return { ...(sent === null ? {} : { uncertainTicket: sent }), ...(url === null ? {} : { issueUrl: url }), id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null, ...(e.dateGuessed ? { dateGuessed: true as const } : {}), ...(e.held ? { held: true as const } : {}), ...(e.uncertain ? { uncertain: true as const } : {}) };
 }
 
 /** Dòng bảng worklog đã log gửi trình duyệt (113 D-4): khoá `description` chỉ có khi khác `null`. */

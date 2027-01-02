@@ -150,6 +150,19 @@ export interface IssueDetails {
   readonly missing: readonly string[];
 }
 
+/** 230: trạng thái của một issue, không kèm nội dung. */
+export interface IssueState {
+  readonly nodeId: string;
+  readonly state: "OPEN" | "CLOSED"; // Issue.state
+  readonly updatedAt: string; // Issue.updatedAt
+}
+
+export interface IssueStates {
+  readonly issues: readonly IssueState[];
+  /** nodeId không còn đọc được. */
+  readonly missing: readonly string[];
+}
+
 export type GitHubFailureReason =
   | "gh_not_found"
   | "not_authenticated"
@@ -175,6 +188,8 @@ export class GitHubFailure extends Error {
 export interface GitHubGateway {
   scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan>;
   fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails>;
+  /** 230: như `fetchIssueDetails` nhưng chỉ lấy trạng thái đóng hay mở và lúc cập nhật, 100 issue một lần gọi. Token hỏng thì ném, không coi là `missing`. */
+  fetchIssueStates(nodeIds: readonly string[]): Promise<IssueStates>;
   /**
    * Lấy một issue theo `owner/name` + số, cùng trường như `fetchIssueDetails` (kể cả issue đã đóng, issue không trên board).
    * `null` = không đọc được: repo hoặc issue không tồn tại, không có quyền, hoặc số là pull request (không phải lỗi).

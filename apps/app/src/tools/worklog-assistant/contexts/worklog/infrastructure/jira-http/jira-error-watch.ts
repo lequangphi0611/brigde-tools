@@ -54,5 +54,8 @@ export function watchJiraErrors(jira: JiraGateway, errors: ErrorReporter, calls:
     listWorklogs: (baseUrl, auth, window, opts) => watch(() => jira.listWorklogs(baseUrl, auth, window, opts), opts.signal),
     readIssue: (baseUrl, auth, key, opts) => watch(() => jira.readIssue(baseUrl, auth, key, opts), opts.signal),
     addWorklog: (baseUrl, auth, key, request, opts) => watch(() => jira.addWorklog(baseUrl, auth, key, request, opts), opts.signal),
+    readWorklog: (baseUrl, auth, key, worklogId, opts) => watch(() => jira.readWorklog(baseUrl, auth, key, worklogId, opts), opts.signal),
+    updateWorklogStarted: (baseUrl, auth, key, worklogId, started, opts) => watch(() => jira.updateWorklogStarted(baseUrl, auth, key, worklogId, started, opts), opts.signal),
+    deleteWorklog: (baseUrl, auth, key, worklogId, opts) => watch(() => jira.deleteWorklog(baseUrl, auth, key, worklogId, opts), opts.signal),
   };
 }

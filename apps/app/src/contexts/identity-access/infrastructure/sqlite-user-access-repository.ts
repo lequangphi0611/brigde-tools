@@ -16,6 +16,11 @@ export class SqliteUserAccessRepository implements UserAccessRepository {
     });
   }
 
+  toolGrantDates(): Array<{ userId: UserId; tool: string; grantedAt: string }> {
+    const rows = this.db.raw.prepare("SELECT user_id, tool, granted_at FROM user_tool_grant ORDER BY user_id, tool").all() as Array<{ user_id: number; tool: string; granted_at: string }>;
+    return rows.map((r) => ({ userId: r.user_id, tool: r.tool, grantedAt: r.granted_at }));
+  }
+
   replaceGrants(userId: UserId, grants: readonly ToolGrant[], at: string): void {
     const { raw } = this.db;
     const rows = raw.prepare("SELECT tool, granted_at FROM user_tool_grant WHERE user_id = ?").all(userId) as Array<{ tool: string; granted_at: string }>;

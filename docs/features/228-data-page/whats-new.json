@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin mở trang \"Dữ liệu\" trong khu Vận hành để biết app đang lưu bao nhiêu, tăng bao nhiêu mỗi tháng và loại nào chiếm chỗ nhiều nhất."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ trang Dữ liệu nêu các board không ai mở quá 30 ngày, kèm số issue và dung lượng chữ của từng board."
+    }
+  ]
+}

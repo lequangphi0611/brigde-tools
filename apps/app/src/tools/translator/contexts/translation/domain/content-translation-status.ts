@@ -23,7 +23,7 @@ export interface ContentTranslationStatus {
 /**
  * Trạng thái dịch của một nội dung (008), suy ra từ dữ liệu có sẵn, không lưu. Hai chiều độc lập: bản dịch
  * (không có / hiện hành / cũ) và job. Ưu tiên job: running > retrying (queued có lastError) > queued > failed > null.
- * Job không chứa `contentId` thì bị bỏ qua.
+ * Job không chứa `contentId` thì bị bỏ qua; job chờ đang bị giữ (018) cũng vậy.
  */
 export function contentTranslationStatus(
   content: { readonly contentId: string; readonly hash: string },
@@ -36,7 +36,7 @@ export function contentTranslationStatus(
   const own = jobs.filter((j) => j.items.some((i) => i.contentId === content.contentId));
   const running = own.find((j) => j.status === "running");
   if (running) return { translation: view, job: { state: "running", lastError: running.lastError, nextAttemptAt: null } };
-  const queued = own.find((j) => j.status === "queued");
+  const queued = own.find((j) => j.status === "queued" && !j.held);
   if (queued) {
     return queued.lastError !== null
       ? { translation: view, job: { state: "retrying", lastError: queued.lastError, nextAttemptAt: queued.nextAttemptAt } }

@@ -44,11 +44,13 @@ function setup() {
   const reminder = new ReminderAutoRefreshSwitch();
   let forgets = 0;
   let gateClears = 0;
+  let readForgets = 0;
+  let rounds = 0;
   const ai = new WorklogAiScript();
   const seed = seedDeps();
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, editExamples: seed.deps });
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, jiraReads: { forgetAll: () => (readForgets += 1) }, autoLog: { round: async () => void (rounds += 1) }, editExamples: seed.deps });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears };
+  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears, readForgets: () => readForgets, rounds: () => rounds };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -372,13 +374,13 @@ describe("harness /reminder (092 D-11, AC-18)", () => {
     expect(s.reminder.autoRefresh()).toBe(true);
   });
 
-  it("reset(): tự đếm tắt, refreshes 0, xoá bản đếm trong bộ nhớ (forgetAll); fake Jira về mặc định", async () => {
+  it("reset(): tự đếm tắt, refreshes 0, xoá bản đếm và kết quả đọc Jira trong bộ nhớ (forgetAll); fake Jira về mặc định", async () => {
     const s = setup();
     await postReminder(s, { autoRefresh: true });
     s.reminder.recordRefresh();
     s.h.reset();
     expect(s.reminder.state()).toEqual({ autoRefresh: false, refreshes: 0 });
-    expect(s.forgets()).toBe(1);
+    expect([s.forgets(), s.readForgets()]).toEqual([1, 1]);
     expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
   });
 });
@@ -683,5 +685,65 @@ describe("harness Jira Cloud (102 mục \"Harness\", AC-12)", () => {
     expect(JSON.stringify(writes)).not.toContain(EMAIL);
     const r = await s.jira.listWorklogs(BASE, auth(), DAY11, opts);
     expect(r.kind === "ok" && r.worklogs.map((w) => [w.id, w.author.key])).toEqual([["700001", ACC]]);
+  });
+});
+
+describe("harness 204: /jira/worklog-edits", () => {
+  const T = "e2e-pat-204-0123456789abcdef";
+  const ME204 = { key: "mai.k", name: "mai" };
+  const NEXT = "2026-12-28T09:15:00.000+0700" as JiraWorklogStarted;
+  const post = (s: ReturnType<typeof setup>, path: string, body: unknown) =>
+    s.h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const seeded = async () => {
+    const s = setup();
+    s.jira.setMyself(T, { user: ME204 });
+    const worklog = { id: "5", author: ME204, started: "2026-12-29T09:15:00.000+0700", timeSpentSeconds: 60, visibility: { type: "role", value: "Developers" } };
+    expect((await post(s, "/jira/worklogs", { token: T, issues: [{ key: "SM-1", worklogs: [worklog] }] })).status).toBe(200);
+    return s;
+  };
+
+  it("POST đặt hai hàng đợi; GET trả số lần đọc và mọi lần sửa; visibility → restricted; GET /jira giữ hình dạng cũ; reset xoá", async () => {
+    const s = await seeded();
+    const res = await post(s, "/jira/worklog-edits", { token: T, reads: [{ ok: true }, { status: 503 }], steps: [{ unreachable: "timeout", applied: true }, { status: 400, errorMessages: ["Khoá"] }] });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    const read = () => s.jira.readWorklog(BASE, T as JiraPat, "SM-1", "5", opts);
+    const edit = () => s.jira.updateWorklogStarted(BASE, T as JiraPat, "SM-1", "5", NEXT, opts);
+    expect(await read()).toMatchObject({ kind: "ok", restricted: true });
+    expect(await read()).toEqual({ kind: "http", status: 503 });
+    expect(await edit()).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await edit()).toEqual({ kind: "rejected", status: 400, messages: ["Khoá"] });
+    expect(await read()).toMatchObject({ kind: "ok", worklog: { startedAt: "2026-12-28T02:15:00.000Z" } });
+    const record = { issueKey: "SM-1", worklogId: "5", body: { started: NEXT }, asKey: "mai.k" };
+    expect(await (await s.h.routes.request("/jira/worklog-edits")).json()).toEqual({ reads: 3, edits: [record, record] });
+    expect(Object.keys((await (await s.h.routes.request("/jira")).json()) as object)).toEqual(["calls", "myselfCalls", "worklogReads", "issueReads", "worklogWrites"]);
+    s.h.reset();
+    expect(await (await s.h.routes.request("/jira/worklog-edits")).json()).toEqual({ reads: 0, edits: [] });
+  });
+
+  it("207: hàng đợi `deletes` của cùng route; GET /jira/worklog-deletes trả mọi lần xoá; reset xoá", async () => {
+    const s = await seeded();
+    expect((await post(s, "/jira/worklog-edits", { token: T, deletes: [{ status: 403, errorMessages: ["Khoá"] }, { unreachable: "timeout", applied: true }] })).status).toBe(200);
+    const remove = () => s.jira.deleteWorklog(BASE, T as JiraPat, "SM-1", "5", opts);
+    expect([await remove(), await remove(), await remove()]).toEqual([{ kind: "forbidden", messages: ["Khoá"] }, { kind: "unreachable", reason: "timeout" }, { kind: "not_found" }]);
+    const record = { issueKey: "SM-1", worklogId: "5", asKey: "mai.k" };
+    expect(await (await s.h.routes.request("/jira/worklog-deletes")).json()).toEqual({ deletes: [record, record, record] });
+    s.h.reset();
+    expect(await (await s.h.routes.request("/jira/worklog-deletes")).json()).toEqual({ deletes: [] });
+  });
+
+  it.each([{}, { token: T, deletes: [{ ok: true, applied: true }] }, { token: T, steps: [{}] }, { token: T, steps: [{ ok: true, applied: true }] }, { token: T, reads: [{ status: 200 }] }, { token: T, reads: [{ unreachable: "timeout", applied: true }] }, { token: T, extra: 1 }])(
+    "thân sai %j → 400 invalid_body",
+    async (bad) => {
+      const res = await post(setup(), "/jira/worklog-edits", bad);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    },
+  );
+});
+
+describe("206 harness tự log", () => {
+  it("POST /auto-log/run chạy đúng một vòng rồi mới trả", async () => {
+    const s = setup();
+    const res = await s.h.routes.request("/auto-log/run", { method: "POST" });
+    expect([res.status, await res.json(), s.rounds()]).toEqual([200, { ok: true }, 1]);
   });
 });

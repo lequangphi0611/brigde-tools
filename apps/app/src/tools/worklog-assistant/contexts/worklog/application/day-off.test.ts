@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../../../shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import { SqliteDayOffRepository } from "../infrastructure/sqlite-day-off-repository.ts";
@@ -19,7 +20,7 @@ describe("SetDayOff (091 D-4, D-5, AC-17)", () => {
     clock = new ControllableClock();
     clock.set("2026-12-11T03:00:00Z"); // hôm nay 11/12/2026 giờ VN, maxDate 12/12/2027
     repo = new SqliteDayOffRepository(db);
-    setDayOff = new SetDayOff({ dayOffs: repo, clock });
+    setDayOff = new SetDayOff({ dayOffs: repo, claims: { whileChanging: (_userId, change) => change() }, unitOfWork: new SqliteUnitOfWork(db), clock });
   });
   const all = (userId: number) => repo.listBetween(userId, "2000-01-01" as VnDate, "2099-12-31" as VnDate);
 

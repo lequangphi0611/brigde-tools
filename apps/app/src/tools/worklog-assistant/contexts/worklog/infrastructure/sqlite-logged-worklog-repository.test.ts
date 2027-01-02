@@ -48,37 +48,37 @@ describe("096 SqliteLoggedWorklogRepository (D-10, AC-12)", () => {
   });
 
   it("startBatch → id tăng; recordLogged đọc lại đủ trường kể cả aiOrigin nguyên văn và verify; finishBatch ghi số đếm", () => {
-    const b = repo.startBatch(7, T0);
-    expect(repo.batchesOf(7)).toEqual([{ id: b, ownerUserId: 7, startedAt: T0, counts: null }]);
+    const b = repo.startBatch(7, T0, "manual");
+    expect(repo.batchesOf(7)).toEqual([{ id: b, ownerUserId: 7, trigger: "manual", startedAt: T0, counts: null }]);
     repo.recordLogged(record(b));
     repo.recordLogged(record(b, { draftEntryId: 2, jiraWorklogId: "700002", aiOrigin: null, ticketSource: null, workRef: null, ruleSetId: null, ruleVersion: null, verify: ["day", "author"] }));
     expect(repo.loggedEntriesOf(7)).toEqual([record(b), record(b, { draftEntryId: 2, jiraWorklogId: "700002", aiOrigin: null, ticketSource: null, workRef: null, ruleSetId: null, ruleVersion: null, verify: ["day", "author"] })]);
     const counts = { finishedAt: T1, lines: 3, logged: 2, failed: 0, uncertain: 1, notAttempted: 0, stopped: "uncertain" as const, verifyWarnings: 1, aiLines: 1, keptTicket: 1, g2Seconds: 5 };
     repo.finishBatch(b, counts);
-    expect(repo.batchesOf(7)).toEqual([{ id: b, ownerUserId: 7, startedAt: T0, counts }]);
-    expect(repo.startBatch(7, T1)).toBe(b + 1);
+    expect(repo.batchesOf(7)).toEqual([{ id: b, ownerUserId: 7, trigger: "manual", startedAt: T0, counts }]);
+    expect(repo.startBatch(7, T1, "manual")).toBe(b + 1);
   });
 
   it("chỉ của chủ", () => {
-    const b = repo.startBatch(7, T0);
+    const b = repo.startBatch(7, T0, "manual");
     repo.recordLogged(record(b));
     expect(repo.loggedEntriesOf(8)).toEqual([]);
     expect(repo.batchesOf(8)).toEqual([]);
   });
 
   it("ai_origin hỏng → StorageError corrupt", () => {
-    const b = repo.startBatch(7, T0);
+    const b = repo.startBatch(7, T0, "manual");
     repo.recordLogged(record(b));
     db.raw.prepare("UPDATE worklog_logged_entry SET ai_origin = '{\"x\":1}'").run();
     expect(() => repo.loggedEntriesOf(7)).toThrow(StorageError);
   });
 
   it("clearAllTables làm rỗng hai bảng, id về 1", () => {
-    repo.recordLogged(record(repo.startBatch(7, T0)));
+    repo.recordLogged(record(repo.startBatch(7, T0, "manual")));
     clearAllTables(db);
     expect(repo.batchesOf(7)).toEqual([]);
     expect(repo.loggedEntriesOf(7)).toEqual([]);
-    expect(repo.startBatch(7, T0)).toBe(1);
+    expect(repo.startBatch(7, T0, "manual")).toBe(1);
   });
 });
 
@@ -89,10 +89,10 @@ describe("097 SqliteLoggedWorklogRepository.commentsOf (D-3, AC-7)", () => {
   });
 
   it("chỉ trả comment của id thuộc chính người đó; id không có → không có mục; danh sách rỗng → rỗng", () => {
-    const b7 = repo.startBatch(7, T0);
+    const b7 = repo.startBatch(7, T0, "manual");
     repo.recordLogged(record(b7));
     repo.recordLogged(record(b7, { draftEntryId: 2, jiraWorklogId: "700002", comment: "Review sao-mai/web#13" }));
-    const b8 = repo.startBatch(8, T0);
+    const b8 = repo.startBatch(8, T0, "manual");
     repo.recordLogged(record(b8, { ownerUserId: 8, jiraWorklogId: "700003", comment: "của an" }));
     expect(repo.commentsOf(7, ["700001", "700002", "700003", "999"])).toEqual(
       new Map([
@@ -105,7 +105,7 @@ describe("097 SqliteLoggedWorklogRepository.commentsOf (D-3, AC-7)", () => {
   });
 
   it("tối đa 200 id mỗi lần: vượt → chỉ 200 id đầu (id trùng gộp lại)", () => {
-    const b = repo.startBatch(7, T0);
+    const b = repo.startBatch(7, T0, "manual");
     repo.recordLogged(record(b, { jiraWorklogId: "last" }));
     const many = Array.from({ length: 200 }, (_, i) => `x${i}`);
     expect(repo.commentsOf(7, [...many, "last"]).size).toBe(0);

@@ -1,0 +1,22 @@
+/** Chữ của phía người nhận (223, mục UI "Copy"). */
+export const messageCopy = {
+  title: "Tin nhắn",
+  barRegion: "Tin quan trọng từ admin",
+  barHead: (time: string) => `Tin từ admin, ${time}.`,
+  others: (n: number) => `Còn ${n} tin khác`,
+  ack: "Đã hiểu",
+  expand: "Xem hết",
+  collapse: "Thu gọn",
+  ackError: "Chưa ghi nhận được. Kiểm tra mạng rồi bấm lại.",
+  from: (time: string) => `Từ admin, ${time}`,
+  important: "Quan trọng",
+  unread: "Mới",
+  emptyTitle: "Chưa có tin nào",
+  emptyHint: "Khi admin nhắn cho bạn, tin nằm ở đây. Tin quan trọng còn hiện ở đầu mọi trang tới khi bạn bấm Đã hiểu.",
+  loading: "Đang tải tin nhắn…",
+  errorTitle: "Không tải được tin nhắn",
+  errorHint: "Kiểm tra mạng rồi thử lại.",
+  retry: "Thử lại",
+  refreshError: "Không cập nhật được, đang thử lại…",
+  recentOnly: (n: number) => `Chỉ hiện ${n} tin gần nhất.`,
+} as const;

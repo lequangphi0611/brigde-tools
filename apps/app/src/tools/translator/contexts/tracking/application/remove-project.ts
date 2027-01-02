@@ -3,6 +3,7 @@ import type { DomainEventPublisher } from "../../../../../shared/ports/domain-ev
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { inScope } from "../../../../../shared/project-scope.ts";
 import type { TrackedProject } from "../domain/issue.ts";
+import { onlyOnPausedBoards } from "../domain/board-scan.ts";
 import { projectRemovalDecision, removalPlan, type ProjectRemovalDenial, type ProjectRemover, type RemovalPlan } from "../domain/project-removal.ts";
 import { NO_AUDIENCE, type ProjectAudience } from "./project-audience.port.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
@@ -79,6 +80,13 @@ export class RemoveProject {
       repository.deleteSelfGrantsOf(project.id); // 119 D-5: thêm lại board là sạch lịch sử tự cấp
       repository.markProjectRemoved(project.id, at);
       publisher.publish([{ type: "ProjectRemoved", projectId: project.id, removedBy: remover.userId, purgedIssueIds: [...plan.purge], occurredAt: at }]);
+      if (project.scan.state !== "on") {
+        // 018: issue giữ lại không còn board tạm dừng nào thì không còn lý do giữ job của nó.
+        const kept = plan.keep.map((k) => k.issueId);
+        const stillPaused = onlyOnPausedBoards(repository.listBoardsOf(kept));
+        const released = kept.filter((id) => !stillPaused.has(id));
+        if (released.length > 0) publisher.publish([{ type: "PausedIssuesReleased", projectId: project.id, issueIds: released, occurredAt: at }]);
+      }
       return { kind: "removed", seq: project.seq, purged: plan.purge.length, kept: plan.keep.length };
     });
   }

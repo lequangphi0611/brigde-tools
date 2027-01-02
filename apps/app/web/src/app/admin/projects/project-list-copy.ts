@@ -4,7 +4,7 @@ import { commonCopy } from "../../ai-connection/ai-connection-copy.ts";
 export const listCopy = {
   heading: "Board đang theo dõi",
   intro:
-    "Mọi board app đang quét, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. Board nguồn Cấu hình khai báo trong config.json: muốn gỡ, bỏ board khỏi file (app thôi theo dõi từ lần khởi động sau, không xoá dữ liệu đã tải).",
+    "Mọi board app đang theo dõi, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. Tạm dừng quét thì giữ dữ liệu, chỉ thôi lấy nội dung mới. Board nguồn Cấu hình khai báo trong config.json: muốn gỡ, bỏ board khỏi file (app thôi theo dõi từ lần khởi động sau, không xoá dữ liệu đã tải).",
   loading: "Đang tải danh sách board…",
   loadErrorTitle: "Không tải được danh sách board",
   loadErrorBody: commonCopy.loadErrorBody,

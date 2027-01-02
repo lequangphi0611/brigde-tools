@@ -70,6 +70,12 @@ describe("171 catchupAiOf: khoá gateway", () => {
     expect(provider.requests).toHaveLength(0);
   });
 
+  it("225: lần gọi hỏng nói key nào đã dùng", async () => {
+    const provider: AiProvider = { id: "x", call: async () => Promise.reject(new AiCallFailure("key_rejected")) };
+    const credential = (): CatchupCredential => ({ ok: true, credential: CRED, keySource: "user" });
+    expect(await catchupAiOf({ credential, confirmedGateway: confirmedA, provider }).call(REQUEST, {})).toEqual({ ok: false, reason: "key_rejected", keySource: "user" });
+  });
+
   it.each([
     [new AiCallFailure("timeout"), "timeout"],
     [new AiCallFailure("key_rejected"), "key_rejected"],

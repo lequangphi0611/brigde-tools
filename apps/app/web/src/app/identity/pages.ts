@@ -4,4 +4,5 @@ export { AccountPage } from "./AccountPage.tsx";
 export { ChangePasswordPage } from "./ChangePasswordPage.tsx";
 export { InvitePage } from "./InvitePage.tsx";
 export { LoginPage } from "./LoginPage.tsx";
+export { MessagesPage } from "../messages/MessagesPage.tsx";
 export { SetupPage } from "./SetupPage.tsx";

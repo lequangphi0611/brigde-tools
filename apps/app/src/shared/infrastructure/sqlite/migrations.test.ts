@@ -1716,3 +1716,59 @@ describe("229 migration 0056 issue-closed-since", () => {
     db.close();
   });
 });
+
+describe("223 migration 0062 member-message", () => {
+  const all = loadMigrations();
+
+  it("hai bảng rỗng; ràng buộc mức, nhóm nhận đi với tool, nội dung khác rỗng, người nhận phải có tin; id không cấp lại", () => {
+    expect(all.find((m) => m.number === 62)?.name).toBe("0062-member-message");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 61));
+    expect(runMigrations(db, all.filter((m) => m.number <= 62))).toEqual([62]);
+    const add = (level: string, target: string, tool: string | null, body: string) =>
+      db.raw.prepare("INSERT INTO member_message (sent_by, sent_at, level, target, tool, body) VALUES (1, 't', ?, ?, ?, ?)").run(level, target, tool, body);
+    add("info", "everyone", null, "x");
+    add("important", "tool", "todo", "x");
+    expect(() => add("urgent", "everyone", null, "x")).toThrow(/CHECK/);
+    expect(() => add("info", "tool", null, "x")).toThrow(/CHECK/);
+    expect(() => add("info", "people", "todo", "x")).toThrow(/CHECK/);
+    expect(() => add("info", "everyone", null, "")).toThrow(/CHECK/);
+    expect(() => db.raw.exec("INSERT INTO member_message_recipient (user_id, message_id) VALUES (1, 99)")).toThrow(/FOREIGN KEY/);
+    db.raw.exec("DELETE FROM member_message WHERE id = 2");
+    expect(Number(add("info", "everyone", null, "x").lastInsertRowid)).toBe(3);
+    db.close();
+  });
+});
+
+describe("233 migration 0063 message-recall", () => {
+  it("tin có sẵn là chưa thu hồi, người nhận còn nguyên; người và giờ thu hồi luôn đi cùng nhau", () => {
+    const all = loadMigrations();
+    expect(all.find((m) => m.number === 63)?.name).toBe("0063-message-recall");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 62));
+    db.raw.exec("INSERT INTO member_message (sent_by, sent_at, level, target, body) VALUES (1, 't', 'info', 'everyone', 'x'); INSERT INTO member_message_recipient (user_id, message_id, read) VALUES (2, 1, 1)");
+    expect(runMigrations(db, all.filter((m) => m.number <= 63))).toEqual([63]);
+    expect(db.raw.prepare("SELECT body, recalled_at, recalled_by FROM member_message").all()).toEqual([{ body: "x", recalled_at: null, recalled_by: null }]);
+    expect(db.raw.prepare("SELECT user_id, read FROM member_message_recipient").all()).toEqual([{ user_id: 2, read: 1 }]);
+    const set = (at: string | null, by: number | null) => db.raw.prepare("UPDATE member_message SET recalled_at = ?, recalled_by = ?").run(at, by);
+    for (const [at, by] of [["t", null], [null, 1], ["t", 0]] as const) expect(() => set(at, by)).toThrow(/CHECK/);
+    set("t", 1);
+    db.close();
+  });
+});
+
+describe("234 migration 0064 message-about", () => {
+  it("tin có sẵn không kèm việc; chỉ nhận JSON", () => {
+    const all = loadMigrations();
+    expect(all.find((m) => m.number === 64)?.name).toBe("0064-message-about");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 63));
+    db.raw.exec("INSERT INTO member_message (sent_by, sent_at, level, target, body, recalled_at, recalled_by) VALUES (1, 't', 'info', 'everyone', 'x', 't', 1)");
+    expect(runMigrations(db, all.filter((m) => m.number <= 64))).toEqual([64]);
+    expect(db.raw.prepare("SELECT body, recalled_at, about FROM member_message").all()).toEqual([{ body: "x", recalled_at: "t", about: null }]);
+    const set = (about: string) => db.raw.prepare("UPDATE member_message SET about = ?").run(about);
+    expect(() => set("jira")).toThrow(/CHECK/);
+    set('{"kind":"error"}');
+    db.close();
+  });
+});

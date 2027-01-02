@@ -33,6 +33,18 @@ export const IconCheck = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   </svg>
 );
 
+export const IconSpeed = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.25 12.75a6.25 6.25 0 1 1 9.5 0M8 9.25l2.75-3.5" />
+  </svg>
+);
+
+export const IconData = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 4c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2zM2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" />
+  </svg>
+);
+
 export const IconWarn = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M7 1.75l5.5 10H1.5z" />
@@ -70,6 +82,18 @@ export const IconChevron = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
 export const IconActivity = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
     <path d="M1.5 8h3l2-5 3 10 2-5h3" />
+  </svg>
+);
+
+export const IconUsage = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.25 13.75h11.5M4.5 13.75V9M8 13.75V3M11.5 13.75V6.5" />
+  </svg>
+);
+
+export const IconNavFlag = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 14V2.75M3.5 3h9l-2 3.25 2 3.25h-9" />
   </svg>
 );
 
@@ -268,6 +292,13 @@ export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+/** Máy bay giấy (223: mục "Nhắn tin"). */
+export const IconSend = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M14 2L2 6.5l5 2.5 2.5 5zM7 9l7-7" />
+  </svg>
+);
+
 /** Ngôi sao bốn cánh + dấu cộng nhỏ (098: nút "Cải thiện instruction bằng AI"). */
 export const IconSparkle = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
@@ -423,5 +454,12 @@ export const IconBridge = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
 export const IconGear = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
     <circle cx="8" cy="8" r="2" /><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6L5 5M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" />
+  </svg>
+);
+
+/** Mũi tên quay lại: "Hoàn tác" (201). */
+export const IconUndo = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M5 2.5L2.25 5.25 5 8M2.5 5.25h5.25a3.25 3.25 0 0 1 0 6.5H5" />
   </svg>
 );

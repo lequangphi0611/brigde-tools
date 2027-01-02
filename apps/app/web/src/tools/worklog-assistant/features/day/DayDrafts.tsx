@@ -12,13 +12,15 @@ interface DayDraftsProps {
   readonly onRetry: () => void;
   /** Mở hộp log của ngày này; vắng (chưa kết nối Jira) thì không có nút. */
   readonly onLog?: () => void;
+  /** Đang chọn worklog để chuyển ngày (204): nút chính là "Chuyển ngày…". */
+  readonly quiet?: boolean;
 }
 
 /**
  * Khối "Nháp chưa log" (130 mục UI; 192: khối duy nhất có nền): chỉ xem (D-4: không ô nhập, không nút trong bảng), một dòng tổng nháp riêng khỏi giờ
  * đã log trên Jira, "Sửa nháp" sang trang soạn của cùng ngày, "Log lên Jira" mở hộp kiểm và xác nhận tại chỗ. Đọc lỗi → câu lỗi + "Thử lại" (nút duy nhất có thể có trong khối, chỉ ở trạng thái lỗi).
  */
-export function DayDrafts({ view, date, onRetry, onLog }: DayDraftsProps) {
+export function DayDrafts({ view, date, onRetry, onLog, quiet = false }: DayDraftsProps) {
   const titleId = useId();
   const listProps =
     view.kind === "list" ? { "data-count": String(view.rows.length), "data-minutes": String(view.minutes) } : { "data-state": "error" };
@@ -39,7 +41,7 @@ export function DayDrafts({ view, date, onRetry, onLog }: DayDraftsProps) {
           {copy.drafts.openLink}
         </Link>
         {view.kind === "list" && onLog !== undefined ? (
-          <Button variant="primary" data-testid="worklog-day-drafts-log" onClick={onLog}>
+          <Button variant={quiet ? "secondary" : "primary"} data-testid="worklog-day-drafts-log" onClick={onLog}>
             {copy.drafts.log}
           </Button>
         ) : null}

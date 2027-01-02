@@ -1,0 +1,2 @@
+/* `Notice` đặt `margin: 0` cho `p`; lỗi tải phân biệt bằng màu chữ (018). */
+.error { color: var(--status-failed); }

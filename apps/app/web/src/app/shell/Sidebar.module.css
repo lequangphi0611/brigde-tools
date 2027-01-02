@@ -10,6 +10,16 @@
 .header { flex: none; padding: var(--space-1) var(--space-3) 0; }
 .header:empty { display: none; }
 
+/* Việc gấp (234): hàng nền cảnh báo dưới tên app, ngoài vùng cuộn. */
+.severeBox { flex: none; padding: var(--space-1) var(--space-3); }
+.severeBox a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 var(--space-2) 0 10px; border-radius: var(--radius-md); background: var(--nav-alert); color: var(--nav-alert-ink); font-weight: 600; text-decoration: none; }
+.severeBox svg { flex: none; }
+.sidebar .severeBox a:focus-visible, .bar .severeBox a:focus-visible { outline-color: var(--nav-alert-ink); }
+.sidebar[data-rail="true"] .severeBox { padding: var(--space-1) 14px; }
+.sidebar[data-rail="true"] .severeBox a { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.sidebar[data-rail="true"] .severeBox span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.drawer .severeBox a { min-height: 44px; }
+
 .nav { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-3); scrollbar-width: thin; scrollbar-color: var(--nav-border) transparent; }
 .empty { margin: 0; padding: 0 var(--space-3); color: var(--nav-ink-muted); }
 .list, .sub { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -32,7 +42,7 @@
 /* Mục đang mở có nền gần bằng `--nav-border`: đổi nền để viên số không chìm (196). Cột hình đã có viền tách. */
 .sidebar:not([data-rail="true"]) .item[aria-current="page"] .badgeInfo, .drawer .item[aria-current="page"] .badgeInfo { background: var(--nav-bg); }
 /* Nhóm không thuộc tool nào đứng tách khỏi việc hằng ngày. */
-.group[data-nav-group="setup"], .group[data-nav-group="admin"] { padding-top: var(--space-3); border-top: 1px solid var(--nav-border); }
+.group[data-nav-group="setup"], .group[data-nav-group="ops"], .group[data-nav-group="admin"] { padding-top: var(--space-3); border-top: 1px solid var(--nav-border); }
 
 /* Thu gọn: cột hình. Tên vẫn trong DOM (tên truy cập), hiện bằng chú thích khi rê chuột hoặc focus. */
 .sidebar[data-rail="true"] .top { flex-direction: column; gap: var(--space-1); padding: 14px 14px var(--space-2); }
@@ -55,6 +65,8 @@
 /* Cửa sổ hẹp: một thanh mỏng; menu mở thành ngăn kéo bên trái. */
 .bar { position: sticky; top: 0; z-index: 42; display: flex; align-items: center; gap: var(--space-2); min-height: var(--bar-h); padding: 0 var(--space-3); background: var(--nav-bg); color: var(--nav-ink); }
 .dotAlert { position: absolute; top: 5px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--nav-alert); box-shadow: 0 0 0 2px var(--nav-bg); }
+/* Còn tin nhắn chưa đọc (223): góc dưới, để không đè chấm cảnh báo. */
+.dotMessage { position: absolute; bottom: 5px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--nav-ink); box-shadow: 0 0 0 2px var(--nav-bg); }
 .drawer { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--nav-bg); color: var(--nav-ink); }
 .drawer::backdrop { background: var(--scrim); }
 .drawerBody { height: 100%; display: flex; flex-direction: column; }

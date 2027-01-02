@@ -16,6 +16,7 @@ import {
   jobPriority,
   mergeRetried,
   mergeFailed,
+  releaseJob,
   type ContentTranslation,
   type JobErrorCode,
   type JobItem,
@@ -43,6 +44,7 @@ interface JobRow {
   requester_user_id: number | null;
   requester_key_rule: JobKeyRule | null;
   last_key_source: JobKeySource | null;
+  held: number;
 }
 
 interface TranslationRow {
@@ -113,7 +115,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     const row = this.db.raw
       .prepare(
         `SELECT * FROM job j
-         WHERE j.status = 'queued' AND (j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)
+         WHERE j.status = 'queued' AND j.held = 0 AND (j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)
            AND NOT EXISTS (SELECT 1 FROM job r WHERE r.issue_id = j.issue_id AND r.status = 'running')
          ORDER BY j.priority DESC, j.created_at, j.id LIMIT 1`,
       )
@@ -193,23 +195,63 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { queued: waiting.length, running: running.length, runningJobIds: running.map((r) => r.id) };
   }
 
-  deleteTranslationsForIssues(issueIds: readonly string[]): number {
+  deleteTranslationsForIssues(issueIds: readonly string[], keepContentIds: readonly string[] = []): number {
     let deleted = 0;
+    const keep = JSON.stringify(keepContentIds);
     for (let i = 0; i < issueIds.length; i += 500) {
       const chunk = issueIds.slice(i, i + 500);
-      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`).run(...chunk);
+      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")}) AND content_id NOT IN (SELECT value FROM json_each(?))`).run(...chunk, keep);
       deleted += Number(r.changes);
     }
     return deleted;
   }
 
+  busyIssues(issueIds: readonly string[], since: string): Set<string> {
+    const wanted = new Set(issueIds);
+    const rows = this.db.raw.prepare("SELECT DISTINCT issue_id FROM job WHERE status <> 'failed' OR updated_at > ?").all(since) as Array<{ issue_id: string }>;
+    return new Set(rows.map((r) => r.issue_id).filter((id) => wanted.has(id)));
+  }
+
+  translationBytesOf(issueIds: readonly string[], exceptContentIds: readonly string[]): Map<string, number> {
+    const out = new Map<string, number>();
+    const except = JSON.stringify(exceptContentIds);
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, SUM(octet_length(text)) AS bytes FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")}) AND content_id NOT IN (SELECT value FROM json_each(?)) GROUP BY issue_id`)
+        .all(...chunk, except) as Array<{ issue_id: string; bytes: number }>;
+      for (const r of rows) out.set(r.issue_id, r.bytes);
+    }
+    return out;
+  }
+
   retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult {
-    const job = this.get(jobId);
-    if (!job) return "not_found";
-    if (job.status !== "failed") return "not_failed";
+    const found = this.get(jobId);
+    if (!found) return "not_found";
+    if (found.status !== "failed") return "not_failed";
+    const job = releaseJob(found, now);
     const lastKeySource = sameRequester(job.requester, requester) ? job.lastKeySource : null;
     this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, waitingSince: now, lastError: null, requester, lastKeySource, updatedAt: now });
     return "ok";
+  }
+
+  hold(issueIds: readonly string[]): void {
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      this.db.raw
+        .prepare(
+          `UPDATE job SET held = 1 WHERE issue_id IN (${chunk.map(() => "?").join(",")})
+             AND NOT EXISTS (SELECT 1 FROM job_content c WHERE c.job_id = job.id AND c.reason = 'requested')`,
+        )
+        .run(...chunk);
+    }
+  }
+
+  release(issueIds: readonly string[], now: string): void {
+    const held = this.db.raw.prepare("SELECT * FROM job WHERE held = 1").all() as unknown as JobRow[];
+    if (held.length === 0) return;
+    const wanted = new Set(issueIds);
+    for (const row of held) if (wanted.has(row.issue_id)) this.save(releaseJob(this.toJob(row), now));
   }
 
   recordKeySource(jobId: number, keySource: JobKeySource): void {
@@ -224,14 +266,15 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     const byTurn = (a: TranslationJob, b: TranslationJob) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
     return {
       running: jobs.filter((j) => j.status === "running").sort(byStart),
-      waiting: jobs.filter((j) => j.status === "queued").sort(byTurn),
+      waiting: jobs.filter((j) => j.status === "queued" && !j.held).sort(byTurn),
       failed: jobs.filter((j) => j.status === "failed").sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id - b.id),
+      held: jobs.filter((j) => j.status === "queued" && j.held).length,
     };
   }
 
   earliestNextAttemptAt(now: string): string | undefined {
     const row = this.db.raw
-      .prepare("SELECT MIN(next_attempt_at) AS at FROM job WHERE status = 'queued' AND next_attempt_at > ?")
+      .prepare("SELECT MIN(next_attempt_at) AS at FROM job WHERE status = 'queued' AND held = 0 AND next_attempt_at > ?")
       .get(now) as { at: string | null } | undefined;
     return row?.at ?? undefined;
   }
@@ -240,14 +283,38 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     const row = this.db.raw
       .prepare(
         `SELECT MIN(COALESCE(j.waiting_since, j.created_at)) AS at FROM job j
-         WHERE j.status = 'queued' AND (j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)`,
+         WHERE j.status = 'queued' AND j.held = 0 AND (j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)`,
       )
       .get(now) as { at: string | null } | undefined;
     return row?.at ?? undefined;
   }
 
+  countQueued(now: string): { ready: number; later: number } {
+    const row = this.db.raw.prepare("SELECT count(*) AS n, COALESCE(SUM(next_attempt_at > ?), 0) AS later FROM job WHERE status = 'queued' AND held = 0").get(now) as { n: number; later: number };
+    return { ready: row.n - row.later, later: row.later };
+  }
+
+  readyIssueIds(now: string): string[] {
+    const rows = this.db.raw.prepare("SELECT issue_id FROM job WHERE status = 'queued' AND held = 0 AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY id").all(now) as Array<{ issue_id: string }>;
+    return rows.map((r) => r.issue_id);
+  }
+
+  translationFootprint(issueIds: readonly string[], since: string): { bytes: number; recent: number } {
+    let bytes = 0;
+    let recent = 0;
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const row = this.db.raw
+        .prepare(`SELECT COALESCE(SUM(octet_length(text)), 0) AS bytes, COUNT(CASE WHEN model IS NOT NULL AND translated_at >= ? THEN 1 END) AS recent FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`)
+        .get(since, ...chunk) as { bytes: number; recent: number };
+      bytes += row.bytes;
+      recent += row.recent;
+    }
+    return { bytes, recent };
+  }
+
   counts(): JobCounts {
-    const rows = this.db.raw.prepare("SELECT status, count(*) n FROM job GROUP BY status").all() as Array<{ status: JobStatus; n: number }>;
+    const rows = this.db.raw.prepare("SELECT status, count(*) n FROM job WHERE status <> 'queued' OR held = 0 GROUP BY status").all() as Array<{ status: JobStatus; n: number }>;
     const by = (s: JobStatus) => rows.find((r) => r.status === s)?.n ?? 0;
     return { queued: by("queued"), running: by("running"), failed: by("failed") };
   }
@@ -316,7 +383,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     this.db.raw
       .prepare(
         `UPDATE job SET status = ?, priority = ?, attempts = ?, next_attempt_at = ?, waiting_since = ?, last_error = ?, created_at = ?, updated_at = ?, started_at = ?,
-           requester_user_id = ?, requester_key_rule = ?, last_key_source = ? WHERE id = ?`,
+           requester_user_id = ?, requester_key_rule = ?, last_key_source = ?, held = ? WHERE id = ?`,
       )
       .run(
         job.status,
@@ -331,6 +398,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
         job.requester?.userId ?? null,
         job.requester?.keyRule ?? null,
         job.lastKeySource,
+        job.held ? 1 : 0,
         job.id,
       );
     this.replaceItems(job.id, job.items);
@@ -376,6 +444,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       cancelRequestedAt: r.cancel_requested_at,
       requester: r.requester_user_id !== null && r.requester_key_rule !== null ? { userId: r.requester_user_id, keyRule: r.requester_key_rule } : null,
       lastKeySource: r.last_key_source,
+      ...(r.held === 1 ? { held: true } : {}),
       items: items.map((i) => ({ contentId: i.content_id, reason: i.reason })),
     };
   }

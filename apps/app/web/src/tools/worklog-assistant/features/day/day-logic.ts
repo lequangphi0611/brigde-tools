@@ -40,6 +40,19 @@ export function addDays(day: string, n: number): string {
   return `${String(d.getUTCFullYear()).padStart(4, "0")}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
 }
 
+/** Ô chọn ngày đích (203, 204) nhận từ hôm nay lùi 30 ngày. */
+export const PICKABLE_BACK_DAYS = 30;
+
+export type RelativeDay = "today" | "yesterday";
+
+/** `today` luôn là hôm nay của server. */
+export function relativeDayOf(date: string, today: string): RelativeDay | null {
+  return date === today ? "today" : date === addDays(today, -1) ? "yesterday" : null;
+}
+
+/** `DD/MM` từ `YYYY-MM-DD`. */
+export const shortDate = (date: string): string => `${date.slice(8)}/${date.slice(5, 7)}`;
+
 /** Nhãn ngày "<Thứ>, DD/MM/YYYY" (vd. "Thứ Sáu, 11/12/2026"). `day` phải là ngày có thật. */
 export function dayLabel(day: string): string {
   const ms = utcMsOf(day);
@@ -48,19 +61,7 @@ export function dayLabel(day: string): string {
   return `${copy.weekdays[new Date(ms).getUTCDay()]}, ${d}/${m}/${y}`;
 }
 
-/**
- * Thời lượng worklog (Câu hỏi 14): `"<h>h <m>m"`, bỏ phần bằng 0 trừ khi cả hai bằng 0 (`0h`, `45m`, `2h`, `1h 30m`); giây lẻ bỏ đi;
- * không quy đổi sang ngày như Jira (`25h`). Giá trị không hợp lệ (âm, không phải số) → `0h`.
- */
-export function formatWorklogDuration(seconds: number): string {
-  const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) : 0;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0 && m === 0) return "0h";
-  if (m === 0) return `${h}h`;
-  if (h === 0) return `${m}m`;
-  return `${h}h ${m}m`;
-}
+export { formatWorklogDuration } from "../../shared/format-duration.ts";
 
 export type DayPageState = "loading" | "ready" | "empty" | DayConnectionReason | "error" | "invalid_date";
 

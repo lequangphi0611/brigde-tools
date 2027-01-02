@@ -233,10 +233,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089) + cấu hình Slack Catchup (173)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089) + cấu hình Slack Catchup (173) + dọn nội dung issue đã đóng (230)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
+      "GET /api/issue-cleanup translator",
+      "GET /api/issue-cleanup/preview translator",
       "GET /api/onboarding translator",
       "GET /api/projects/manage translator",
       "GET /api/queue translator",
@@ -344,8 +346,26 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/account/ai-key/in-use", "app", "read", ""],
       ["GET", "/api/whats-new", "app", "read", ""],
       ["PUT", "/api/whats-new/seen", "app", "self", ""],
+      ["GET", "/api/messages/unread", "app", "read", ""],
+      ["GET", "/api/messages", "app", "read", ""],
+      ["PUT", "/api/messages/seen", "app", "self", ""],
+      ["POST", "/api/messages/:id/ack", "app", "self", ""],
+      ["GET", "/api/admin/messages/audiences", "admin", "read", ""],
+      ["GET", "/api/admin/messages", "admin", "read", ""],
+      ["GET", "/api/admin/messages/:id/recipients", "admin", "read", ""],
+      ["POST", "/api/admin/messages", "admin", "write", ""],
+      ["POST", "/api/admin/messages/:id/recall", "admin", "write", ""],
       ["POST", "/api/usage", "app", "self", ""],
+      ["GET", "/api/admin/usage", "admin", "read", ""],
+      ["PUT", "/api/admin/usage/thresholds", "admin", "write", ""],
       ["POST", "/api/client-errors", "app", "self", ""],
+      ["GET", "/api/admin/errors", "admin", "read", ""],
+      ["GET", "/api/admin/errors/people/:userId", "admin", "read", ""],
+      ["GET", "/api/admin/speed", "admin", "read", ""],
+      ["PUT", "/api/admin/speed/thresholds", "admin", "write", ""],
+      ["GET", "/api/admin/data", "admin", "read", ""],
+      ["GET", "/api/admin/attention", "admin", "read", ""],
+      ["GET", "/api/admin/attention/count", "admin", "read", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
@@ -389,8 +409,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects/:seq/close-rule/inspect", "translator", "scoped", ""],
       ["PUT", "/api/projects/:seq/close-rule", "translator", "scoped", ""],
       ["PUT", "/api/projects/:seq/restricted", "translator", "write", ""],
+      ["PUT", "/api/projects/:seq/scan", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
+      ["GET", "/api/issue-cleanup", "translator", "read", ""],
+      ["GET", "/api/issue-cleanup/preview", "translator", "read", ""],
+      ["PUT", "/api/issue-cleanup", "translator", "write", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/jira-flavor", "worklog-assistant", "read", ""],
@@ -403,6 +427,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/admin/links", "worklog-assistant", "read", ""],
       ["DELETE", "/api/worklog-assistant/admin/links/:userId", "worklog-assistant", "write", ""],
       ["GET", "/api/worklog-assistant/worklogs", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/worklogs/move", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/calendar", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
       ["DELETE", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
@@ -432,6 +457,17 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/drafts", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/drafts/pending", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/drafts/:date", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/drafts/move", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/drafts/hold", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/drafts/confirm-not-logged", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/auto-log/result", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/auto-log/results/dismiss", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/auto-log/results/undo", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/auto-log/schedule", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/auto-log/schedule", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/auto-log/hint/dismiss", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/auto-log/preview", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/ticket-titles", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/log-batch/preview", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/log-batch", "worklog-assistant", "self", ""],
       ["GET", "/api/todo/board", "todo", "read", ""],
@@ -499,6 +535,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects/:seq/close-rule/inspect", "scoped", false, true, false],
       ["PUT", "/api/projects/:seq/close-rule", "scoped", false, false, false],
       ["PUT", "/api/projects/:seq/restricted", "write", false, true, false],
+      ["PUT", "/api/projects/:seq/scan", "write", false, true, false],
     ]);
   });
 

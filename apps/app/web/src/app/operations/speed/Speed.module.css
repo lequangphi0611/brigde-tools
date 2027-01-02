@@ -1,0 +1,20 @@
+/* Trang Tốc độ (226). Phần chung của nhóm Vận hành ở `../Operations.module.css`. */
+.places, .side { display: flex; flex-direction: column; min-width: 0; }
+.places { list-style: none; margin: 0; padding: 0; }
+.place { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-8); padding: var(--space-4) 0; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.side { gap: var(--space-2); align-items: flex-start; }
+.side h3 { margin: 0; }
+.chartBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.chart { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+/* Khung cao 60px, bằng 3 lần ngưỡng: đường ngưỡng ở 1/3 chiều cao, một nét suốt 7 cột. */
+.chart::after { content: ""; position: absolute; left: 0; right: 0; top: 39px; border-top: 1px dashed var(--border-strong); }
+.column { display: flex; flex-direction: column; }
+.frame { display: flex; align-items: flex-end; justify-content: center; height: 60px; border-bottom: 1px solid var(--border); }
+.bar { width: 60%; background: var(--ai); }
+.bar[data-over="true"] { background: var(--status-failed); }
+.value { padding-top: var(--space-1); }
+.countColumn { width: 160px; }
+.numberColumn { width: 120px; }
+.select { composes: control from "../../../shared/ui/TextControl.module.css"; }
+/* Cùng ngưỡng khối xếp dọc của `Operations.module.css`: biểu đồ xuống dưới chữ, bỏ ô giới hạn trống. */
+@media (max-width: 1099px) { .place { grid-template-columns: minmax(0, 1fr); } .noLimit { display: none; } }

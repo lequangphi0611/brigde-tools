@@ -1,0 +1,69 @@
+/* Một dòng nháp (201). Dạng đọc: số | nội dung | giờ | hai nút, ngăn nhau bằng một đường kẻ. Dạng sửa: ô nhập nở ra quanh đúng chữ đang
+   đọc (mã, giờ không xê dịch), nhãn nhỏ trên viền ô. */
+.entry { display: grid; grid-template-columns: 20px minmax(0, 1fr) 84px 72px; column-gap: var(--space-2); align-items: start; align-content: start; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--border); min-width: 0; }
+.entry p { margin: 0; }
+.open { background: var(--surface-1); }
+.entryNo { grid-column: 1; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ticketText { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.key { font-family: var(--font-mono); font-size: 14px; font-weight: 500; margin-right: var(--space-1); }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.name:lang(ja) { line-break: strict; }
+.titleMuted { color: var(--ink-muted); }
+.titleWarn { color: var(--status-warning); }
+.titleWarn svg { vertical-align: -2px; margin-right: var(--space-1); }
+.hours { grid-column: 3; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.acts { grid-column: 4; display: flex; gap: var(--space-2); margin: calc(-1 * var(--space-1)) 0; }
+.open .acts button[aria-expanded="true"] { background: var(--ai-soft); color: var(--ai); }
+.fromAi { grid-column: 1; line-height: 24px; color: var(--ai); }
+.open .fromAi { line-height: 36px; }
+.desc { grid-column: 2 / -1; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.none { color: var(--ink-muted); }
+.note { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); color: var(--ink-muted); }
+.missing { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-warning); font-weight: 400; white-space: nowrap; }
+.missing svg { flex: none; }
+.fieldError { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); overflow-wrap: anywhere; }
+.fieldError svg { flex: none; margin-top: 3px; }
+.check { grid-column: 2 / -1; display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.check p { margin: 0; }
+.checkLead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.failed { color: var(--status-failed); }
+.muted { color: var(--ink-muted); }
+.jira { color: var(--ai); }
+.jira svg { margin-left: 2px; vertical-align: middle; }
+.choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Dạng sửa */
+.cell { position: relative; min-width: 0; }
+.cell[data-label]::before { content: attr(data-label); position: absolute; z-index: 1; left: -5px; top: -12px; padding: 0 var(--space-1); font-size: 12px; line-height: 12px; color: var(--ink-muted); background: linear-gradient(var(--surface-1) 50%, var(--bg) 50%); }
+.input { composes: control from "../../../../shared/ui/TextControl.module.css"; width: calc(100% + 9px); }
+input.input { height: 36px; margin: -6px 0 -6px -9px; padding: 0 var(--space-2); }
+.mono { composes: mono from "../../../../shared/ui/TextControl.module.css"; }
+/* Ô mã chừa khoảng trước ô Giờ. */
+input.input.mono { width: 100%; }
+/* Lỗi của mã và giờ đứng ngay dưới hàng ô: chừa chỗ cho phần ô thò xuống và viền focus. */
+.open .headError { margin-top: var(--space-3); }
+.under { grid-column: 2 / -1; padding: 10px 0 var(--space-3); }
+.under:empty { padding: 9px 0; }
+.under .note { line-height: 24px; }
+.under .name { color: var(--ink); font-size: 15px; }
+.wide { grid-column: 2 / -1; }
+.wide[data-label]::before { top: -6px; }
+.textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: calc(100% + 9px); }
+/* 191 B2: Description cao một dòng, tự giãn theo nội dung. */
+textarea.textarea { field-sizing: content; min-height: 36px; margin-left: -9px; padding: 5px var(--space-2); display: block; }
+.foot { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding-top: var(--space-2); margin-left: -9px; }
+.fresh {}
+
+@container (max-width: 439px) {
+  .entry { grid-template-columns: 20px minmax(0, 1fr) 68px 68px; padding-inline: var(--space-1); }
+  .acts { gap: var(--space-1); }
+  .hours .missing svg { display: none; }
+}
+
+/* Chuyển động */
+@media (prefers-reduced-motion: no-preference) {
+  .moving { overflow: clip; transition: height 160ms ease-out, background-color 160ms ease-out; }
+  .moving .fresh { animation: appear 120ms ease-out; }
+}
+.moving {}
+@keyframes appear { from { opacity: 0; } }

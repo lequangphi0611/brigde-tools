@@ -224,7 +224,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     const body = JSON.parse(text);
     expect(body.issue).toEqual({
       id: "I_A", projectId: "org:fake/1", repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12",
-      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z", listening: true,
+      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z", listening: true, notScannedSince: null, contentsCleanedAt: null,
     });
     expect(body.contents.map((c: { kind: string }) => c.kind)).toEqual(["title", "body", "comment"]);
     expect(body.contents[0]).toMatchObject({ id: "title:I_A", source: "題名", translation: { text: "[vi] 題名", stale: false }, job: null });
@@ -261,7 +261,7 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
     expect(body).toMatchObject({
       total: 1,
       counts: { open: 1, closed: 0 },
-      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, scan: { state: "on", pausedAt: null } }],
       project: { seq: 1, title: "Fake Project" },
       filter: { state: "open", project: 1, q: null, view: "all" },
       relevantTab: false,
@@ -455,8 +455,8 @@ describe("023 AC-6 GET /api/backlog", () => {
     const res = await app.request("/api/backlog?project=1&state=open");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
-      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String), addedByMe: false },
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, scan: { state: "on", pausedAt: null } }],
+      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, scan: { state: "on", pausedAt: null }, lastPolledAt: expect.any(String), addedByMe: false },
       state: "open",
       counts: { open: 1, closed: 0 },
       total: 1,
@@ -522,7 +522,7 @@ describe("009 AC-23 /api/status*", () => {
         aiApi: null,
         aiCheckedProvider: null,
       },
-      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: null }] },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: null, scan: { state: "on", pausedAt: null } }] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
       problems: [],
@@ -729,7 +729,7 @@ describe("006b AC-B17 API hàng đợi", () => {
 
   it("GET /api/queue: rỗng; job chờ; paused; không đổi dữ liệu", async () => {
     await post("/reset");
-    expect(await getJson("/api/queue")).toEqual({ paused: false, running: [], waiting: [], failed: [] });
+    expect(await getJson("/api/queue")).toEqual({ paused: false, running: [], waiting: [], failed: [], held: 0 });
     await seedQueued("I_A");
     for (let i = 0; i < 3; i++) await app.request("/api/queue");
     const view = await getJson("/api/queue");

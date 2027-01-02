@@ -1,0 +1,26 @@
+/* Trang Dữ liệu (228). Bảng và khối dùng chung `../Operations.module.css`. */
+.summary { margin: 0; }
+.stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+/* Loại dữ liệu: tên | thanh một màu | cỡ | phần trăm. */
+.kinds { list-style: none; margin: 0; padding: 0; max-width: 960px; }
+.kind { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr) 72px 40px; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+.kind:first-child { border-top: 0; }
+.bar { height: 12px; }
+.bar i { display: block; height: 100%; min-width: 2px; background: var(--ai); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.kind[data-kind="free"] .bar i { box-sizing: border-box; background: var(--surface-2); border: 1px solid var(--border-strong); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.colOpened { width: 132px; }
+.colHolding { width: 120px; }
+.colTranslated { width: 112px; }
+.colMembers { width: 172px; }
+.colActions { width: 148px; }
+.colStatus { width: 244px; }
+.state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.rowActions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+
+@media (max-width: 899px) {
+  .kind { grid-template-columns: minmax(0, 1fr) auto 40px; }
+  .bar { grid-row: 2; grid-column: 1 / -1; }
+}

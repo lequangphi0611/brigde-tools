@@ -25,9 +25,6 @@ interface ChatPanelProps {
   readonly locked: boolean;
   readonly sendEnabled: boolean;
   readonly pending: boolean;
-  readonly boardDirty: boolean;
-  /** AI vừa bảo log nhưng bảng còn thay đổi chưa lưu (192). */
-  readonly logBlocked: boolean;
   readonly newDialogOpen: boolean;
   readonly startingNew: boolean;
   readonly onTextChange: (text: string) => void;
@@ -49,7 +46,6 @@ export function ChatPanel(p: ChatPanelProps) {
   const inputId = useId();
   const errorId = useId();
   const countId = useId();
-  const blockedId = useId();
   const dialogTitleId = useId();
   const dialogBodyId = useId();
   const logRef = useRef<HTMLDivElement>(null);
@@ -91,7 +87,7 @@ export function ChatPanel(p: ChatPanelProps) {
       </Notice>
     );
 
-  const describedBy = [p.turnError !== null ? errorId : null, countId, p.boardDirty ? blockedId : null].filter((x) => x !== null).join(" ");
+  const describedBy = [p.turnError !== null ? errorId : null, countId].filter((x) => x !== null).join(" ");
 
   return (
     <section className={styles.panel} aria-labelledby={headingId} data-testid="worklog-chat-panel">
@@ -163,7 +159,7 @@ export function ChatPanel(p: ChatPanelProps) {
         ) : null}
         {p.loadState === "ready" && messages.length === 0 ? <ChatIntro /> : null}
         {messages.map((m) => (
-          <ChatMessageItem key={m.id} message={m} boardDirty={p.boardDirty} />
+          <ChatMessageItem key={m.id} message={m} />
         ))}
         {p.pending ? (
           <div className={styles.aiMessage} role="status" data-testid="worklog-chat-pending">
@@ -213,16 +209,6 @@ export function ChatPanel(p: ChatPanelProps) {
             </p>
           ) : null}
         </div>
-        {p.logBlocked ? (
-          <p className={`${styles.blocked} t-meta`} role="status" data-testid="worklog-chat-log-blocked">
-            {copy.composer.logBlockedDirty}
-          </p>
-        ) : null}
-        {p.boardDirty ? (
-          <p id={blockedId} className={`${styles.blocked} t-meta`} data-testid="worklog-chat-blocked" data-reason="draft_dirty">
-            {copy.composer.blockedDirty}
-          </p>
-        ) : null}
         <div className={styles.composerRow}>
           <span className={`${styles.muted} t-meta`}>{copy.composer.hint}</span>
           <span
@@ -288,7 +274,7 @@ function ChatIntro() {
   );
 }
 
-function ChatMessageItem({ message, boardDirty }: { readonly message: ChatMessageDto; readonly boardDirty: boolean }) {
+function ChatMessageItem({ message }: { readonly message: ChatMessageDto }) {
   const user = message.role === "user";
   return (
     <div
@@ -300,11 +286,11 @@ function ChatMessageItem({ message, boardDirty }: { readonly message: ChatMessag
     >
       <p className={`${styles.meta} t-meta`}>{messageMeta(message)}</p>
       {!user && message.answer !== undefined ? (
-        <ChatAnswer message={message} answer={message.answer} linkLocked={boardDirty} />
+        <ChatAnswer message={message} answer={message.answer} />
       ) : (
         <p className={`${user ? styles.bubble : styles.text} t-body`}>{message.text}</p>
       )}
-      {!user && message.table !== undefined ? <ChatTable message={message} table={message.table} linkLocked={boardDirty} /> : null}
+      {!user && message.table !== undefined ? <ChatTable message={message} table={message.table} /> : null}
     </div>
   );
 }

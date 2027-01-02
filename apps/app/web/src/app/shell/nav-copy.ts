@@ -8,6 +8,7 @@ export const navCopy = {
   open: "Mở menu",
   close: "Đóng menu",
   setup: "Thiết lập",
+  ops: "Vận hành",
   admin: "Quản trị",
   noTools: "Không có tool",
   shortcut: (mac: boolean) => (mac ? "Cmd+B" : "Ctrl+B"),

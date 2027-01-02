@@ -3,6 +3,7 @@ import { openAppStorage } from "../../../../../shared/infrastructure/sqlite/app-
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
 import type { ReminderTime } from "../domain/reminder-time.ts";
 import { SqliteReminderTimeRepository } from "../infrastructure/sqlite-reminder-time-repository.ts";
+import type { AutoLogResultDto } from "./auto-log-results.ts";
 import type { ShortDayStatus } from "./short-day-tracker.ts";
 import { ReadWorklogReminder, SetReminderTimes } from "./worklog-reminder.ts";
 
@@ -15,12 +16,12 @@ afterEach(() => {
   else process.env["TZ"] = originalTz;
 });
 
-function setup(status: ShortDayStatus = { state: "counting" }) {
+function setup(status: ShortDayStatus = { state: "counting" }, results: readonly AutoLogResultDto[] = []) {
   const db = openAppStorage({ path: ":memory:" });
   const times = new SqliteReminderTimeRepository(db);
   const clock = new ControllableClock();
   const asked: number[] = [];
-  const read = new ReadWorklogReminder({ clock, times, shortDays: { statusOf: (userId) => (asked.push(userId), status) } });
+  const read = new ReadWorklogReminder({ clock, times, shortDays: { statusOf: (userId) => (asked.push(userId), status) }, autoLog: { unseen: () => [...results] } });
   const set = new SetReminderTimes({ clock, times });
   return { db, times, clock, asked, read, set };
 }
@@ -76,5 +77,13 @@ describe("ReadWorklogReminder (092 D-5, D-6, AC-15)", () => {
     const dto = s.read.read(MAI);
     expect(Object.keys(dto).sort()).toEqual(["due", "now", "shortDays", "times", "today"]);
     expect(dto).toMatchObject({ times: [], due: null, shortDays: { state: "not_connected" } });
+  });
+});
+
+describe("ReadWorklogReminder (206 AC-11)", () => {
+  it("có kết quả tự log chưa đóng thì kèm theo; không có thì vắng khoá", () => {
+    const result = { id: 1, date: "2026-12-29", outcome: "logged" } as unknown as AutoLogResultDto;
+    expect("autoLogResults" in setup().read.read(MAI)).toBe(false);
+    expect(setup({ state: "counting" }, [result]).read.read(MAI).autoLogResults).toEqual([result]);
   });
 });

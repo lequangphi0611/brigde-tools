@@ -7,6 +7,7 @@ const REASONS: Readonly<Record<QueueReason, string>> = {
   new_comment: "Bình luận mới",
   edited: "Nội dung đã sửa",
   requested: "Dịch ngay",
+  catch_up: "Dịch bù",
 };
 
 export const reasonLabel = (reason: QueueReason): string => (Object.hasOwn(REASONS, reason) ? REASONS[reason] : REASONS.edited);
@@ -52,6 +53,12 @@ export const groupEmptyText = (group: "running" | "waiting" | "failed"): string 
 
 export const isQueueEmpty = (q: { readonly running: readonly unknown[]; readonly waiting: readonly unknown[]; readonly failed: readonly unknown[] }): boolean =>
   q.running.length + q.waiting.length + q.failed.length === 0;
+
+/** (018) Dòng dưới danh sách Đang chờ; `null` khi không có bản dịch nào đang giữ. Không link: số này khác 0 cả khi không board nào đang tạm dừng. */
+export const heldLine = (held: number | undefined): string | null =>
+  held !== undefined && held > 0
+    ? `Ngoài ra có ${held} bản dịch đang giữ vì board tạm dừng quét. App dịch khi board được quét lại, hoặc khi có người bấm Dịch ngay.`
+    : null;
 
 /** Dấu "đang tạm dừng" cạnh mục "Hàng đợi" trên sidebar. `null` khi chạy bình thường hoặc chưa có dữ liệu. */
 export function pausedBadge(paused: boolean | null): NavBadge | null {

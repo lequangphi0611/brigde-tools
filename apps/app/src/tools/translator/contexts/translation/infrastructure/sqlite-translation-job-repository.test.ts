@@ -627,4 +627,15 @@ describe("waiting_since (222)", () => {
     expect(repo.longestWaitingSince(T("10:40"))).toBeUndefined();
     expect(repo.longestWaitingSince(T("11:05"))).toBe(T("11:00"));
   });
+
+  it("countQueued (226): job chạy được ngay và job hẹn giờ, không gồm đang chạy hay đã hỏng", () => {
+    expect(repo.countQueued(T("10:00"))).toEqual({ ready: 0, later: 0 });
+    for (const id of ["A", "B", "C", "D"]) repo.enqueue(change(id, [id], "new_issue", T("10:00")));
+    expect(repo.countQueued(T("10:00"))).toEqual({ ready: 4, later: 0 });
+    repo.reschedule(repo.claimNext(T("10:01"))!.id, { attempts: 1, nextAttemptAt: T("11:00"), lastError: "timeout" }, T("10:01"));
+    repo.fail(repo.claimNext(T("10:01"))!.id, "timeout", T("10:01"));
+    repo.claimNext(T("10:01"));
+    expect(repo.countQueued(T("10:59"))).toEqual({ ready: 1, later: 1 });
+    expect(repo.countQueued(T("11:00"))).toEqual({ ready: 2, later: 0 });
+  });
 });

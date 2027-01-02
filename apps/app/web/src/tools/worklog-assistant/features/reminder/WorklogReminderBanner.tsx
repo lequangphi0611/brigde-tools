@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconClock, IconX } from "../../../../shared/ui/Icons.tsx";
 import { currentNotifyPermission, showReminderNotification } from "./browser-notification.ts";
+import { BannerFrame } from "./BannerFrame.tsx";
 import { copy } from "./reminder-copy.ts";
 import { bannerViewOf, notificationOf, shortDayCountOf } from "./reminder-logic.ts";
 import { loadNotified, saveNotified } from "./reminder-storage.ts";
@@ -11,12 +12,17 @@ import { useTabTitle } from "./use-tab-title.ts";
 import { useWorklogReminder } from "./use-worklog-reminder.ts";
 import styles from "./WorklogReminderBanner.module.css";
 
+interface WorklogReminderBannerProps {
+  /** Banner khác thế chỗ (206); nhận `close` của mốc nhắc đang tới, `null` khi không có. Tiêu đề tab và thông báo vẫn chạy ở đây. */
+  readonly takeover?: (reminder: { readonly close: () => void } | null) => ReactNode;
+}
+
 /**
- * `ToolDefinition.banner` của Worklog Assistant (092 D-10): shell mount một lần ở mọi trang có sidebar khi người xem thấy tool. Chỗ duy nhất
+ * Banner nhắc log work (092 D-10), mount qua `ToolDefinition.banner` ở mọi trang có sidebar khi người xem thấy tool. Chỗ duy nhất
  * poll query nhắc; chạy hiệu ứng tiêu đề tab và thông báo trình duyệt. Banner "Đến giờ log work" khi có mốc nhắc đã tới hôm nay mà chưa đóng;
  * không có gì để hiện → `null` (không thêm DOM, layout của shell không đổi).
  */
-export function WorklogReminderBanner() {
+export function WorklogReminderBanner({ takeover }: WorklogReminderBannerProps) {
   const reminder = useWorklogReminder({ poll: true });
   const data = reminder.data;
   const { dismissed, dismiss } = useDismissedReminder();
@@ -31,6 +37,7 @@ export function WorklogReminderBanner() {
   }, [data]);
 
   const view = bannerViewOf(data, dismissed);
+  if (takeover !== undefined) return takeover(view === null ? null : { close: () => dismiss(view.key) });
   if (view === null) return null;
 
   const close = (): void => {
@@ -40,12 +47,13 @@ export function WorklogReminderBanner() {
   };
 
   return (
-    <section className={styles.banner} data-testid="worklog-reminder-banner" data-time={view.time} aria-label={copy.bannerRegion}>
-      <div className={styles.text}>
-        <span className={styles.icon}>
-          <IconClock size={16} />
-        </span>
-        <p className={`${styles.message} t-body`} role="status">
+    <BannerFrame
+      testId="worklog-reminder-banner"
+      data-time={view.time}
+      label={copy.bannerRegion}
+      icon={<IconClock size={16} />}
+      message={
+        <>
           <strong className={styles.due}>{copy.bannerDue(view.time)}</strong>
           {view.shortDays !== null ? (
             <>
@@ -55,20 +63,19 @@ export function WorklogReminderBanner() {
               </span>
             </>
           ) : null}
-        </p>
-      </div>
-      <div className={styles.actions}>
-        <Link to="/worklog-assistant/day" className={`${styles.link} t-ui`} data-testid="worklog-reminder-banner-day-link">
-          {copy.bannerDayLink}
-        </Link>
-        <Link to="/worklog-assistant/calendar" className={`${styles.link} t-ui`} data-testid="worklog-reminder-banner-calendar-link">
-          {copy.bannerCalendarLink}
-        </Link>
-        <Button variant="secondary" data-testid="worklog-reminder-banner-close" aria-label={copy.bannerCloseLabel(view.time)} onClick={close}>
-          <IconX />
-          {copy.bannerClose}
-        </Button>
-      </div>
-    </section>
+        </>
+      }
+    >
+      <Link to="/worklog-assistant/day" className={`${styles.link} t-ui`} data-testid="worklog-reminder-banner-day-link">
+        {copy.bannerDayLink}
+      </Link>
+      <Link to="/worklog-assistant/calendar" className={`${styles.link} t-ui`} data-testid="worklog-reminder-banner-calendar-link">
+        {copy.bannerCalendarLink}
+      </Link>
+      <Button variant="secondary" data-testid="worklog-reminder-banner-close" aria-label={copy.bannerCloseLabel(view.time)} onClick={close}>
+        <IconX />
+        {copy.bannerClose}
+      </Button>
+    </BannerFrame>
   );
 }

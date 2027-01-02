@@ -4,6 +4,7 @@ import { memoOutcome, messageRefs, type ChannelReadStatus } from "../domain/memo
 import { slackCallRefusal } from "../domain/slack-connection.ts";
 import { parseCatchupReader, type CatchupReader } from "../domain/summary-prompt.ts";
 import { vnDateWindow, type VnDateWindow } from "../domain/vn-date-window.ts";
+import { CATCHUP_AI_KEY_FAILURES, type CatchupAi, type CatchupKeySource } from "./catchup-ai.port.ts";
 import { lookupPeople } from "./lookup-people.ts";
 import type { MemoAiSource } from "./memo-ai-source.port.ts";
 import { MemoAiCalls, MEMO_AI_CONCURRENCY, type MemoAiCallStat } from "./memo-ai-calls.ts";
@@ -48,6 +49,8 @@ export interface CreatedMemo {
   /** `null` khi bị huỷ. */
   readonly result: Omit<MemoResult, "finishedAt"> | null;
   readonly aiCalls: readonly MemoAiCallStat[];
+  /** Key của lần gọi bị từ chối vì chính key đó; vắng = không lần nào. */
+  readonly rejectedKey?: CatchupKeySource;
 }
 
 export interface CreateMemoDeps {
@@ -83,7 +86,17 @@ export async function createMemo(deps: CreateMemoDeps, input: CreateMemoInput): 
   if (signal.aborted) return { result: null, aiCalls: [] };
   const works = readWorks.map((w) => (w.read === null || people.has(w.channel.workspaceId) ? w : lostConnection(deps, userId, w.channel)));
 
-  const calls = new MemoAiCalls(deps.ai.forUser(userId), { wait: progress.waitingOn("gateway", deps.wait), now: deps.now, signal });
+  // Ghi ở dưới `MemoAiCalls`: nó thay kết quả của lần gọi bằng lý do dừng chung, mất nguồn key.
+  const ai = deps.ai.forUser(userId);
+  let rejectedKey: CatchupKeySource | undefined;
+  const watched: CatchupAi = {
+    call: async (request, options) => {
+      const result = await ai.call(request, options);
+      if (!result.ok && CATCHUP_AI_KEY_FAILURES.has(result.reason)) rejectedKey = result.keySource;
+      return result;
+    },
+  };
+  const calls = new MemoAiCalls(watched, { wait: progress.waitingOn("gateway", deps.wait), now: deps.now, signal });
   const summaries = await summarizeAll(calls, works, people, window, signal, progress);
   if (signal.aborted) return { result: null, aiCalls: calls.stats };
 
@@ -114,6 +127,7 @@ export async function createMemo(deps: CreateMemoDeps, input: CreateMemoInput): 
   return {
     result: { ...outcome, content: memo === null ? null : contentOf(memo), channels: works.map((w, i) => notesOf(w, summaries[i] ?? null, memo, window)) },
     aiCalls: calls.stats,
+    ...(rejectedKey ? { rejectedKey } : {}),
   };
 }
 

@@ -123,6 +123,11 @@ describe("dòng [jira] của Jira Cloud (102 D-9, AC-10)", () => {
 });
 
 describe("jiraLine.ruleTicketCheck (093b D-7, AC-15)", () => {
+  it("TICKET_TITLES (201): chỉ số đếm và mã", () => {
+    const c = { tickets: 3, read: 2, ok: 1, notFound: 1, forbidden: 0 };
+    expect(jiraLine.ticketTitles(7, c, "http", 12.6)).toBe("[jira] TICKET_TITLES by=7 tickets=3 read=2 ok=1 notFound=1 forbidden=0 result=http ms=13");
+  });
+
   it("RULE_TICKET_CHECK: số khoá, số lần đọc, số đếm theo trạng thái, kết quả, ms làm tròn; chỉ số và mã", () => {
     const c = { tickets: 53, read: 50, ok: 48, notFound: 1, forbidden: 1, skipped: 3 };
     expect(jiraLine.ruleTicketCheck(7, c, "ok", 12.6)).toBe("[jira] RULE_TICKET_CHECK by=7 tickets=53 read=50 ok=48 notFound=1 forbidden=1 skipped=3 result=ok ms=13");

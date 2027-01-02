@@ -8,4 +8,6 @@ import type { ViewerId } from "../../../../../shared/viewer.ts";
 export interface GitHubLoginOwners {
   /** `loginKeys`: khoá login chữ thường. Trả người xem `user:<id>`, không trùng. */
   matchedViewersOf(loginKeys: readonly string[]): readonly ViewerId[];
+  /** 230: như trên, cộng người xem mà login chưa tra được hay tra lỗi; chỉ loại login mà GitHub nói là không có. Dùng khi nhầm thì thà coi là của họ. */
+  possibleViewersOf(loginKeys: readonly string[]): readonly ViewerId[];
 }

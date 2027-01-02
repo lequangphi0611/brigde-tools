@@ -10,6 +10,7 @@ export function measuredGitHub(github: GitHubGateway, calls: ExternalCalls): Git
   return {
     scanProject: (project, options) => measure(() => github.scanProject(project, options)),
     fetchIssueDetails: (nodeIds) => measure(() => github.fetchIssueDetails(nodeIds)),
+    fetchIssueStates: (nodeIds) => measure(() => github.fetchIssueStates(nodeIds)),
     fetchIssueByNumber: (ref) => measure(() => github.fetchIssueByNumber(ref)),
     checkAccess: () => measure(() => github.checkAccess()),
     describeProject: (project) => measure(() => github.describeProject(project)),

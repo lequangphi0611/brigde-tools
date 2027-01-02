@@ -20,7 +20,7 @@ export const READ_STATE_READ: IssueReadState = { unreadSince: null, lastTranslat
 
 export const isUnread = (s: IssueReadState): boolean => s.unreadSince !== null;
 
-/** Mọi lý do hiện có đều tính là "bản dịch mới" (kể cả `requested`, 006b Câu 2). Tách hàm để đổi quy tắc một chỗ. */
+/** Mọi lý do đều tính là "bản dịch mới" (kể cả `requested`, 006b Câu 2), trừ dịch bù `catch_up` (018). Tách hàm để đổi quy tắc một chỗ. */
 export function countsAsNewTranslation(reason: JobItemReason): boolean {
   return reason === "new_issue" || reason === "new_comment" || reason === "edited" || reason === "requested";
 }

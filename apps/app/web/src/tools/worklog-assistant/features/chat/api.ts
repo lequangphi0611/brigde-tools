@@ -96,7 +96,23 @@ export interface DraftEntryDto {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly fromAi: boolean;
+  /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  readonly dateGuessed?: true;
+  /** 205: chỉ có khi người dùng đang giữ, không cho tự log. */
+  readonly held?: true;
+  /** 206: chỉ có khi chưa rõ dòng đã ghi lên Jira chưa. */
+  readonly uncertain?: true;
+  /** 206: link ticket đã gửi; chỉ có khi `uncertain`. */
+  readonly issueUrl?: string;
+  /** 206: ticket đã gửi (không phải ticket đang sửa). */
+  readonly uncertainTicket?: string;
 }
+
+/** Hai dấu của dòng nháp đi theo dòng: chỉ mang khoá đang bật; dấu chưa rõ kèm ticket đã gửi. */
+export const marksOf = (row: { readonly held?: boolean | undefined; readonly uncertain?: boolean | undefined; readonly uncertainTicket?: string | null | undefined }): { readonly held?: true; readonly uncertain?: true; readonly uncertainTicket?: string } => ({
+  ...(row.held === true ? { held: true as const } : {}),
+  ...(row.uncertain === true ? { uncertain: true as const, ...(row.uncertainTicket ? { uncertainTicket: row.uncertainTicket } : {}) } : {}),
+});
 
 export interface DraftDayDto {
   readonly date: string;
@@ -114,6 +130,10 @@ export interface DraftDayPayload {
     readonly workRef: string | null;
     readonly durationMinutes: number | null;
     readonly description: string;
+    /** Chỉ dòng mới (`id: null`): giữ dấu của dòng vừa xoá khi "Hoàn tác" (205, 206). */
+    readonly held?: true;
+    readonly uncertain?: true;
+    readonly uncertainTicket?: string;
   }>;
 }
 
@@ -281,7 +301,11 @@ function parseEntry(x: unknown): DraftEntryDto | null {
   const { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi } = x;
   if (!isInt(id) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
   if (typeof description !== "string" || !isSource(ticketSource) || typeof fromAi !== "boolean") return null;
-  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi };
+  if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
+  if (x.issueUrl !== undefined && (typeof x.issueUrl !== "string" || !/^https?:\/\//.test(x.issueUrl))) return null;
+  if (x.uncertainTicket !== undefined && typeof x.uncertainTicket !== "string") return null;
+  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true, uncertainTicket: x.uncertainTicket as string | undefined }), ...(typeof x.issueUrl === "string" ? { issueUrl: x.issueUrl } : {}) };
+  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...marks };
 }
 
 /** JSON thô của nháp một ngày (`GET /drafts` 200, `PUT /drafts/:date` 200) → `DraftDayDto`; sai dạng → `null`. */
@@ -399,8 +423,8 @@ export async function fetchDraftDay(date: string, signal?: AbortSignal): Promise
   return draftDayReadOf(await call(`${BASE}/drafts?date=${encodeURIComponent(date)}`, { headers: { accept: "application/json" } }, signal));
 }
 
-export async function saveDraftDay(date: string, payload: DraftDayPayload): Promise<SaveDraftOutcome> {
-  return saveDraftOutcomeOf(await call(`${BASE}/drafts/${encodeURIComponent(date)}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+export async function saveDraftDay(date: string, payload: DraftDayPayload, signal?: AbortSignal): Promise<SaveDraftOutcome> {
+  return saveDraftOutcomeOf(await call(`${BASE}/drafts/${encodeURIComponent(date)}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(payload) }, signal));
 }
 
 // ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
@@ -441,6 +465,14 @@ export interface LogLineCheckDto {
   readonly warnings: readonly LogWarning[];
   /** 097: luôn có, tối đa 3 mục, thứ tự server. */
   readonly duplicates: readonly DuplicateDto[];
+  /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  readonly dateGuessed?: true;
+  /** 206: chưa rõ dòng đã lên Jira chưa. */
+  readonly uncertain?: true;
+  /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
+  readonly held?: true;
+  /** (206) Ticket đã gửi của dòng chưa rõ; thiếu thì dùng `logTicket`. */
+  readonly uncertainTicket?: string;
 }
 
 export interface LogPreviewDayDto {
@@ -555,7 +587,9 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates };
+  if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
+  if (x.uncertainTicket !== undefined && typeof x.uncertainTicket !== "string") return null;
+  return { ...(x.uncertain === true ? { uncertain: true as const } : {}), ...(typeof x.uncertainTicket === "string" ? { uncertainTicket: x.uncertainTicket } : {}), entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
@@ -595,7 +629,7 @@ function parseCheck(x: unknown): JiraCheckDto | null {
   return { kind: x.kind, ...(x.status !== undefined ? { status: x.status as number } : {}), ...(x.reason !== undefined ? { reason: x.reason as string } : {}) };
 }
 
-function parseLineError(x: unknown): LogLineErrorDto | null {
+export function parseLineError(x: unknown): LogLineErrorDto | null {
   if (!isObject(x) || typeof x.kind !== "string" || !ERROR_KINDS.includes(x.kind)) return null;
   if (x.status !== undefined && !isInt(x.status)) return null;
   if (x.reason !== undefined && typeof x.reason !== "string") return null;
@@ -719,4 +753,90 @@ export async function fetchLogBatchPreview(dates: readonly string[], signal?: Ab
 /** `POST /log-batch`: không truyền signal (lô đã gửi thì server chạy hết). Không ném. */
 export async function postLogBatch(payload: LogBatchPayload): Promise<BatchOutcome> {
   return batchOutcomeOf(await call(`${BASE}/log-batch`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+}
+
+// ---- 203: chuyển ngày dòng nháp (`POST /drafts/move`, 202) ----
+
+export interface MovePayload {
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly entryIds: readonly number[];
+}
+
+/** `app_error` = mã lạ, thân hỏng hay không có trả lời: không biết dòng đã chuyển chưa. */
+export type MoveFailure = { readonly error: "draft_changed" | "batch_in_progress" | "app_error" } | { readonly error: "too_many_entries"; readonly max: number };
+
+export type MoveOutcome = { readonly ok: true; readonly changedDates: readonly string[] } | { readonly ok: false; readonly failure: MoveFailure };
+
+export function moveOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): MoveOutcome {
+  const unknown: MoveOutcome = { ok: false, failure: { error: "app_error" } };
+  if (r === null || !isObject(r.json)) return unknown;
+  const j = r.json;
+  if (r.status === 200) {
+    const changedDates = parseList(j.changedDates, (x) => (isDay(x) ? x : null));
+    return changedDates === null ? unknown : { ok: true, changedDates };
+  }
+  if (r.status === 409 && (j.error === "draft_changed" || j.error === "batch_in_progress")) return { ok: false, failure: { error: j.error } };
+  if (r.status === 422 && j.error === "too_many_entries" && isInt(j.max)) return { ok: false, failure: { error: "too_many_entries", max: j.max } };
+  return unknown;
+}
+
+export async function postMoveDrafts(payload: MovePayload): Promise<MoveOutcome> {
+  return moveOutcomeOf(await call(`${BASE}/drafts/move`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+}
+
+// ---- 201: tiêu đề ticket của bảng nháp (`GET /ticket-titles`) ----
+
+export interface TicketTitleDto {
+  readonly key: string;
+  readonly status: "ok" | "not_found" | "forbidden" | "unchecked";
+  readonly summary: string | null;
+}
+
+/** `blocked` = 409 (chưa có địa chỉ, chưa kết nối, token hỏng); `failed` = không có trả lời dùng được. */
+export type TicketTitlesOutcome =
+  | { readonly kind: "ok"; readonly tickets: readonly TicketTitleDto[]; readonly stopped: boolean }
+  | { readonly kind: "blocked"; readonly reason: "jira_url_not_set" | "not_connected" | "needs_reentry" }
+  | { readonly kind: "failed" };
+
+const TITLE_STATUSES: readonly string[] = ["ok", "not_found", "forbidden", "unchecked"];
+
+function parseTitle(x: unknown): TicketTitleDto | null {
+  if (!isObject(x) || typeof x.key !== "string" || typeof x.status !== "string" || !TITLE_STATUSES.includes(x.status) || !isStrOrNull(x.summary)) return null;
+  return { key: x.key, status: x.status as TicketTitleDto["status"], summary: x.summary };
+}
+
+export function ticketTitlesOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): TicketTitlesOutcome {
+  if (r === null || !isObject(r.json)) return { kind: "failed" };
+  if (r.status === 409) {
+    const error = r.json.error;
+    return error === "jira_url_not_set" || error === "not_connected" || error === "needs_reentry" ? { kind: "blocked", reason: error } : { kind: "failed" };
+  }
+  if (r.status !== 200) return { kind: "failed" };
+  const tickets = parseList(r.json.tickets, parseTitle);
+  return tickets === null ? { kind: "failed" } : { kind: "ok", tickets, stopped: r.json.stopped !== null && r.json.stopped !== undefined };
+}
+
+export async function fetchTicketTitles(keys: readonly string[], signal: AbortSignal): Promise<TicketTitlesOutcome> {
+  return ticketTitlesOutcomeOf(await call(`${BASE}/ticket-titles?keys=${keys.map(encodeURIComponent).join(",")}`, { headers: { accept: "application/json" } }, signal));
+}
+
+// ---- 206: "Chưa có, giữ để log" (`POST /drafts/confirm-not-logged`) ----
+
+export type ConfirmNotLoggedOutcome = "ok" | "batch" | "changed" | "failed";
+
+export function confirmOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): ConfirmNotLoggedOutcome {
+  if (r === null) return "failed";
+  if (r.status === 200) return "ok";
+  if (r.status !== 409) return "failed";
+  return isObject(r.json) && r.json.error === "batch_in_progress" ? "batch" : "changed";
+}
+
+export async function postConfirmNotLogged(date: string, entryIds: readonly number[]): Promise<ConfirmNotLoggedOutcome> {
+  try {
+    const res = await fetch("/api/worklog-assistant/drafts/confirm-not-logged", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, entryIds }) });
+    return confirmOutcomeOf({ status: res.status, json: await res.json().catch(() => null) });
+  } catch {
+    return "failed";
+  }
 }

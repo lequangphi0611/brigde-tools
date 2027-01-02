@@ -1,0 +1,5 @@
+/* 230: hộp của issue đã dọn nội dung. */
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.link { display: inline-flex; align-items: center; gap: var(--space-1); }
+.error { color: var(--status-failed); }
+.done { margin-bottom: var(--space-4); }

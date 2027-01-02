@@ -2,6 +2,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { ProjectScope } from "../../../../../shared/project-scope.ts";
+import { resumeScan } from "../domain/board-scan.ts";
 import type { ProjectSource } from "../domain/issue.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import { isOwnerAllowed } from "../domain/member-project-owners.ts";
@@ -76,6 +77,7 @@ export class AddProject {
       let added: { readonly id: string; readonly seq: number; readonly reactivated: boolean };
       if (removed) {
         repository.reactivateProject(removed.id, { ...rule, source: "app", addedBy, restricted });
+        if (removed.scan.state !== "on") repository.saveBoardScan(removed.id, resumeScan(removed.scan, at)); // 018: board cấu hình bị bỏ lúc đang tạm dừng
         added = { id: removed.id, seq: removed.seq, reactivated: true };
       } else {
         const row = repository.insertProject({ id: trackedProjectId(ref), ...ref, ...rule, source: "app", addedBy, restricted });

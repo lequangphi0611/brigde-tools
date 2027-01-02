@@ -12,7 +12,7 @@ const EXTERNAL_CODES: Readonly<Record<string, string>> = {
   identity_check_failed: "jira_failed",
   slack_check_failed: "slack_failed",
 };
-/** Hệ ngoài trả lời được, nhưng từ chối vì token hay quyền của chính người gọi. */
+/** Hệ ngoài trả lời được, nhưng từ chối vì token hay quyền của chính người gọi. Không áp cho GitHub: app dùng một tài khoản chung, bị từ chối là hỏng với mọi người. */
 const OWN_FAULT: ReadonlySet<string> = new Set([
   "unauthorized", "forbidden", "token_rejected", "scope_unreadable", "scope_extra", "scope_missing", "org_wide_token", "enterprise_missing", "enterprise_mismatch", "workspace_mismatch",
 ]);
@@ -40,7 +40,8 @@ export function apiErrorOf(method: string, status: number, rawBody: unknown): Ap
   const detail = detailOf(body);
   const service = Object.hasOwn(EXTERNAL_CODES, code) ? EXTERNAL_CODES[code] : undefined;
   if (service !== undefined && detail !== undefined && APP_LIMITS.has(detail)) return { kind: "system", code, detail };
-  if (service !== undefined && !(detail !== undefined && OWN_FAULT.has(detail))) return { kind: "external", code: service, detail };
+  const ownFault = service !== "github_failed" && detail !== undefined && OWN_FAULT.has(detail);
+  if (service !== undefined && !ownFault) return { kind: "external", code: service, detail };
   if (status >= 500) return { kind: "system", code, detail };
   return method === "GET" ? null : { kind: "input", code, detail };
 }

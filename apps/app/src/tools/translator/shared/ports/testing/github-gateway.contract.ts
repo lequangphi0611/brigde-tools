@@ -177,6 +177,20 @@ export function runGitHubGatewayContract(
       expect(await (await make()).fetchIssueDetails([])).toEqual({ issues: [], missing: [] });
     });
 
+    it("230: fetchIssueStates trả trạng thái và mốc, không kèm nội dung; id lặp một lần, id không đọc được vào missing", async () => {
+      const gateway = await make({ extraIssues: [issue("I_off", { number: 90, updatedAt: "2026-11-07T00:00:00Z" }), issue("I_off2", { number: 91 })], extraIssueStates: { I_off: "CLOSED" } });
+      expect(await gateway.fetchIssueStates(["I_closed", "I_open", "I_gone", "I_off", "I_off2", "I_open"])).toEqual({
+        issues: [
+          { nodeId: "I_closed", state: "CLOSED", updatedAt: "2026-11-02T00:00:00Z" },
+          { nodeId: "I_open", state: "OPEN", updatedAt: "2026-11-03T00:00:00Z" },
+          { nodeId: "I_off", state: "CLOSED", updatedAt: "2026-11-07T00:00:00Z" },
+          { nodeId: "I_off2", state: "OPEN", updatedAt: "2026-11-01T00:00:00Z" },
+        ],
+        missing: ["I_gone"],
+      });
+      expect(await gateway.fetchIssueStates([])).toEqual({ issues: [], missing: [] });
+    });
+
     it("fetchIssueByNumber trả snapshot đủ trường của issue trên board (tiếng Nhật, code block, ghost là null)", async () => {
       const found = await (await make()).fetchIssueByNumber({ repo: "acme/web", number: 4 });
       expect(found).toEqual((contractFixture().items[3] as Extract<FixtureItem, { kind: "issue" }>).issue);

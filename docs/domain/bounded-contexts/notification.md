@@ -8,8 +8,7 @@
 - Chỉ bắn toast khi **bản dịch đã sẵn** (nghe `TranslationReady`, không nghe event thô).
 - Toast chỉ khi: listen hiệu lực = true ∧ khớp `NotifyRules` ∧ không trong `pausedUntil`.
 - Hết `pausedUntil` → tự bật lại, **không** bắn bù.
-- `ProjectResumed` → đúng **một** `SummaryToast` ("N mục mới").
-- Listen lại issue → dịch bù, **không** toast bù.
+- Dịch bù (`catch_up`, 018) không có toast, kể cả toast tóm tắt: quét lại một board không báo cho ai (ADR-0088).
 - Toast title = title tiếng Việt; bấm → `http://localhost:<port>/issues/<encodeURIComponent(issueId)>`, `issueId` = `TranslationReady.issueId` (node id của `Issue`). Route do 008 định nghĩa (từ ADR-0017: `issueRoute` ở `apps/app/web/src/tools/translator/routes.ts`, test mã hoá ở `app/router.test.ts`); 007 chỉ dựng URL, không tra cứu thêm.
 
 ## Ghi nhận và gửi toast (007, ADR-0016)

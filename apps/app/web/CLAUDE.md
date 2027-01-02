@@ -13,12 +13,12 @@ src/
   main.tsx                # nạp tokens.css + base.css TRƯỚC, rồi QueryClientProvider + RouterProvider
   app/                    # lắp ráp shell và phần nền tảng
     router.tsx, tool-registry.ts, query-client.ts
-    shell/  identity/  ai-connection/  admin/  whats-new/  new-version/
+    shell/  identity/  ai-connection/  admin/  operations/  messages/  whats-new/  new-version/
     NotFoundPage.tsx, NoAccessPage.tsx
   tools/<tool-id>/
     tool.ts               # ToolDefinition: id, name, icon, nav, system?, bell?, sidebarHeader?, landing?, banner?
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
-    pages.ts              # component route, tải sau (199); app/admin, app/identity cũng có
+    pages.ts              # component route, tải sau (199); app/* cũng có
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần
       <Feature>Page.tsx   # component của route: nối hook dữ liệu với component trình bày
@@ -47,9 +47,9 @@ src/
 
 **Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: xem "Menu" ngay dưới.
 
-**Menu (192).** Mục mới phải chọn đúng nhóm qua `ToolNavItem.section`: vắng = việc hằng ngày của tool; `"setup"` = "Thiết lập" của từng người; `"admin"` = "Quản trị". Dưới 900px là thanh trên cao `--bar-h` với nút mở menu.
+**Menu (192).** Mục mới phải chọn đúng nhóm qua `ToolNavItem.section`: vắng = việc hằng ngày của tool; `"setup"` = "Thiết lập" của từng người; `"ops"` = "Vận hành" (trang ở `app/operations/`); `"admin"` = "Quản trị".
 **Nhớ chỗ (192).** Bấm lại một mục menu thì về đúng địa chỉ và chỗ cuộn lúc rời (`shared/router/nav-memory.ts`). State chỉ sống trong component mà cần đi theo thì `registerLeaveState`. Cuộn lại bằng `shared/lib/restore-scroll.ts`, không tự gọi `scrollTo` theo giờ.
-**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, và đăng ký thêm `registerLeaveQuestion` cho đăng xuất. Worklog dùng sẵn `LeaveGuard`, không viết hộp hỏi thứ hai.
+**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, thêm `registerLeaveQuestion` cho đăng xuất. Dùng `shared/ui/LeaveGuard`, không viết hộp thứ hai.
 Chi tiết ba mục trên: tài liệu tra cứu, mục "Menu, nhớ chỗ, hỏi trước khi rời".
 
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,pages.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts`, nối `...<id>Routes` trong `app/router.tsx`, đặt trần ở `scripts/bundle/bundle-size.ts`.
@@ -74,19 +74,18 @@ Chi tiết ba mục trên: tài liệu tra cứu, mục "Menu, nhớ chỗ, hỏ
 ## Dữ liệu (TanStack Query)
 - Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.
 - **Cập nhật nền** đi qua `shared/api/change-feed` (ADR-0037): server đẩy chủ đề, client invalidate query theo chủ đề; poll chỉ là dự phòng khi luồng mất (`pollIntervalMs`). Feature không viết poll/`setInterval`/`EventSource` riêng. Query rẻ mà câu trả lời đang chạy có thể đã cũ khi tín hiệu tới → khai ở `REREAD_AFTER_IN_FLIGHT` (`topics.ts`).
-- **Query đắt** (mỗi lần tải là một lần gọi Jira, Slack…) để **tắt** (`enabled: false`, `gcTime: 0`), tải bằng `refetch` khi mở trang, đổi key, bấm nút. Lý do: luồng đẩy tải lại mọi query đang bật mỗi khi mở hoặc nối lại. `invalidateQueries` cũng bỏ qua query tắt.
+- **Query đắt** (mỗi lần tải là một lần gọi Jira, Slack…) để **tắt** (`enabled: false`, `gcTime: 0`), tải bằng `refetch` khi mở trang, đổi key, bấm nút. Vì luồng đẩy tải lại mọi query đang bật khi mở/nối lại. `invalidateQueries` cũng bỏ qua query tắt.
 - **Dữ liệu dùng để xác nhận một hành động** (hộp xác nhận, preview, bản share) chỉ tin bản tải **sau khi** mở; kết quả gắn với phiên bản hay lựa chọn nào thì bỏ khi thứ đó đổi.
 - Nội dung nhạy cảm (memo Slack, mật khẩu tạm, token) không vào URL, tiêu đề tab, `localStorage` hay log; query của nó dùng `gcTime: 0`.
-- Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Hook này trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng tự dựng lại logic đó.
+- Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng dựng lại.
 - **Ghi:** `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp, không hiện như đã lưu trước khi server trả lời (trừ store cấp module bên dưới). Công tắc, radio được hiện giá trị đang gửi khi kèm trạng thái đang lưu; lỗi thì về giá trị đã lưu.
 - **Vá cache bằng `setQueryData`** chỉ được khi: query đang tắt vì đắt và ghi là cục bộ, hoặc cần đổi tại chỗ ngay rồi **vẫn** `invalidateQueries`. Giá trị vá lấy từ response của ghi.
 - **Chống bấm hai lần** cho hành động không lặp được (log lên Jira, tạo memo…): khoá bằng cờ đồng bộ, không dựa vào `isPending` (báo trễ một nhịp).
 - **Không chép dữ liệu server vào `useState`.** Không thêm thư viện state toàn cục khi chưa có ADR. Ngoại lệ có tên (form sửa bộ rule `features/rules/`, bảng nháp ngày `features/chat/board-logic.ts` của worklog): khởi tạo **một lần** từ query vào `useReducer` thuần có test; tải lại nền không bao giờ đổi form đang bẩn; lưu gửi `baseVersion`, xung đột thì báo, không gộp.
 - **Store cấp module** (`useSyncExternalStore`) chỉ cho thứ server chưa xác nhận hoặc lựa chọn cần còn khi sang trang khác; phải bỏ khi đăng xuất hoặc đổi người (`shared/api/session-signals.ts`).
-- **Ngoại lệ có tên** (chi tiết và lý do ở `docs/architecture/web-reference.md`; sửa file nào trong đây thì đọc mục đó trước): Có gì mới `use-whats-new.ts`; phiên bản server `use-new-version.ts`; Quan tâm `use-interest.ts`; worklog `use-worklog-calendar.ts`, `use-worklog-reminder.ts`, `use-log-batch.ts`, `use-ticket-check.ts`, `use-edit-examples.ts`, `use-rule-set-share.ts`, `shared-rule-set-query.ts`, `board-logic.ts`, `use-draft-board.ts`.
-- **Ngoại lệ có tên (tiếp):** Slack Catchup `use-channel-list.ts`, `selection-store.ts`, `use-memo-latest.ts`, `use-memo-queries.ts`, `use-create-memo.ts`, `use-delete-memo.ts`; Todo `board-stores.ts`, `dock-store.ts`, `spot-sender.ts`, `board-tree.ts`. Thêm ngoại lệ → ghi ở đó và thêm tên vào dòng này.
+- **Ngoại lệ có tên** của các luật Ghi, Vá cache, Không chép và Store ở trên: chỉ các file trong `docs/architecture/web-reference.md`, mục "Danh sách ngoại lệ có tên". Sửa một file ở đó → đọc lý do trước. Ngoại lệ mới → thêm vào danh sách kèm lý do trong cùng PR.
 - Thanh dính đáy của trang ở màn hẹp đặt `--page-inset-bottom` ở `html` (`use-bottom-inset.ts`) để thẻ "Có bản mới" nằm phía trên, không che nút.
-- `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`), luôn có giá trị mặc định khi đọc lỗi. Ngoại lệ có tên: mốc nhắc đã đóng/đã báo (`reminder-storage.ts`), id memo đã xem (`slack-catchup.memo-seen`); `sessionStorage`: chữ đang gõ ở ô chat Soạn log (`chat-text-store.ts`).
+- `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`), luôn có giá trị mặc định khi đọc lỗi. Ngoại lệ có tên: mốc nhắc đã đóng/đã báo (`reminder-storage.ts`), id memo đã xem (`slack-catchup.memo-seen`), id kết quả tự log đã gửi thông báo (`worklog-auto-log-notified`); `sessionStorage`: chữ đang gõ ở ô chat Soạn log (`chat-text-store.ts`).
 
 ## Viết component
 
@@ -120,6 +119,7 @@ Hành vi chi tiết (phím, vị trí, thời gian mở): tài liệu tra cứu,
 | `TruncatedText` | chữ dài hiện một dòng cắt "…", toàn văn trong tooltip |
 | `Switch` | công tắc bật/tắt (`role="switch"`), đặt trong `label`; dòng trạng thái có chữ do nơi dùng lo |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral` / `accent`, luôn có chữ |
+| `ResultLine` | câu kết quả của thao tác vừa xong trong khối: dấu tích + chữ, `role="status"` |
 | `More` | phần thu lại (`<details>`) cho việc ít dùng hoặc lời giải thích dài |
 | `TextControl.module.css` | dáng chung của ô nhập, ô chọn, textarea: `composes` `control` / `compact` / `area`, chỉ thêm phần riêng |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |

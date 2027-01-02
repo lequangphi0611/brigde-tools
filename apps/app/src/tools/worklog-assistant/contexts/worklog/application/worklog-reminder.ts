@@ -1,6 +1,7 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import { dueReminderOf, reminderTimesOf, type DueReminder, type ReminderTime, type ReminderTimesResult } from "../domain/reminder-time.ts";
 import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
+import type { AutoLogResultDto, AutoLogResults } from "./auto-log-results.ts";
 import type { ReminderTimeRepository } from "./reminder-time-repository.port.ts";
 import type { ShortDayStatus, ShortDayTracker } from "./short-day-tracker.ts";
 
@@ -15,6 +16,8 @@ export interface WorklogReminderDto {
   /** Mốc nhắc đã tới gần nhất hôm nay. */
   readonly due: DueReminder | null;
   readonly shortDays: ShortDayStatus;
+  /** (206) Kết quả tự log chưa đóng, ngày cũ trước; khoá chỉ có khi có ít nhất một. */
+  readonly autoLogResults?: readonly AutoLogResultDto[];
 }
 
 /**
@@ -22,12 +25,16 @@ export interface WorklogReminderDto {
  * việc bản đếm có thể khởi động một lần làm mới ở nền), không bao giờ chờ Jira.
  */
 export class ReadWorklogReminder {
-  constructor(private readonly deps: { readonly clock: Clock; readonly times: Pick<ReminderTimeRepository, "listOf">; readonly shortDays: Pick<ShortDayTracker, "statusOf"> }) {}
+  constructor(private readonly deps: { readonly clock: Clock; readonly times: Pick<ReminderTimeRepository, "listOf">; readonly shortDays: Pick<ShortDayTracker, "statusOf">; readonly autoLog: Pick<AutoLogResults, "unseen"> }) {}
 
   read(userId: number): WorklogReminderDto {
     const now = this.deps.clock.now();
     const times = this.deps.times.listOf(userId);
-    return { today: vnDateOf(now), now: now.toISOString(), times, due: dueReminderOf(times, now), shortDays: this.deps.shortDays.statusOf(userId) };
+    const results = this.deps.autoLog.unseen(userId);
+    return {
+      today: vnDateOf(now), now: now.toISOString(), times, due: dueReminderOf(times, now), shortDays: this.deps.shortDays.statusOf(userId),
+      ...(results.length === 0 ? {} : { autoLogResults: results }),
+    };
   }
 }
 

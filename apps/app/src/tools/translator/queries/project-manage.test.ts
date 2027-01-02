@@ -16,6 +16,8 @@ const P1 = "org:fake/1";
 const P2 = "org:fake/2";
 const P3 = "org:fake/3";
 
+const ON = { state: "on", pausedAt: null, pausedBy: null };
+
 describe("120a AC-13 ProjectManageQuery", () => {
   let tracking: SqliteTrackingRepository;
   let seen: SqliteProjectActivitySeen;
@@ -44,9 +46,9 @@ describe("120a AC-13 ProjectManageQuery", () => {
     expect(view.asOf).toBe(NOW);
     expect(view.seenUpTo).toBeNull();
     expect(view.projects).toEqual([
-      { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, source: "config", restricted: false, memberCount: 0, activity: [] },
-      { seq: 2, title: null, owner: "fake", ownerType: "org", number: 2, source: "app", restricted: false, memberCount: 2, activity: [{ kind: "added", userId: 7, username: "user7", at: T1, isNew: true }] },
-      { seq: 3, title: null, owner: "fake", ownerType: "org", number: 3, source: "app", restricted: false, memberCount: 0, activity: [{ kind: "added", userId: 1, username: "user1", at: T1, isNew: false }] },
+      { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, source: "config", restricted: false, scan: ON, memberCount: 0, activity: [] },
+      { seq: 2, title: null, owner: "fake", ownerType: "org", number: 2, source: "app", restricted: false, scan: ON, memberCount: 2, activity: [{ kind: "added", userId: 7, username: "user7", at: T1, isNew: true }] },
+      { seq: 3, title: null, owner: "fake", ownerType: "org", number: 3, source: "app", restricted: false, scan: ON, memberCount: 0, activity: [{ kind: "added", userId: 1, username: "user1", at: T1, isNew: false }] },
     ]);
     expect(view.newCount).toBe(1);
   });

@@ -5,12 +5,16 @@ import {
   type JiraUnreachableReason,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogDelete,
+  type JiraWorklogEntryRead,
   type JiraWorklogRead,
+  type JiraWorklogUpdate,
   type JiraWorklogWrite,
   type JqlWindow,
 } from "../../../../shared/ports/jira-gateway.port.ts";
+import { isRichAdf } from "./jira-adf.ts";
 import { isJiraIssueKey } from "../../domain/jira-issue-key.ts";
-import { jiraIssueSummaryOf } from "../../domain/jira-worklog.ts";
+import { isJiraWorklogId, jiraIssueSummaryOf } from "../../domain/jira-worklog.ts";
 import { jiraMessagesOfText } from "../../domain/log-batch.ts";
 import type { Sent } from "./jira-transport.ts";
 
@@ -57,7 +61,7 @@ export const whoAmIStatusOf = (status: number): JiraWhoAmI =>
   status >= 300 && status < 400 ? { kind: "redirect", status } : status === 401 ? { kind: "unauthorized" } : status === 403 ? { kind: "forbidden" } : { kind: "http", status };
 
 /** Mã khác 2xx của đọc ticket (096 D-7): 3xx → redirect, 401, 403, 404 → not_found, còn lại http. */
-export const issueReadStatusOf = (status: number): JiraIssueRead =>
+export const issueReadStatusOf = (status: number): Exclude<JiraIssueRead, { readonly kind: "ok" }> =>
   status >= 300 && status < 400
     ? { kind: "redirect", status }
     : status === 401
@@ -188,7 +192,7 @@ export function createdOf(text: string, key: string, parse: WorklogParser): Jira
 }
 
 /** Mã khác 2xx của lần ghi (096 D-7): thông điệp Jira đã làm sạch từ thân lỗi (nếu đọc được). */
-export function writeStatusOf(status: number, text: string | undefined): JiraWorklogWrite {
+export function writeStatusOf(status: number, text: string | undefined): Exclude<JiraWorklogWrite, { readonly kind: "created" }> {
   if (status >= 300 && status < 400) return { kind: "redirect", status };
   if (status === 401) return { kind: "unauthorized" };
   if (status === 404) return { kind: "not_found" };
@@ -201,6 +205,68 @@ export function writeStatusOf(status: number, text: string | undefined): JiraWor
 /** Kết quả của lần ghi từ một request đã gửi (096 D-7): 2xx qua `createdOf`, 2xx quá lớn → `not_jira`, còn lại theo mã. */
 export function writeResultOf(sent: Sent, key: string, parse: WorklogParser): JiraWorklogWrite {
   if (sent.kind === "body") return createdOf(sent.text, key, parse);
+  if (sent.kind === "too_big") return { kind: "not_jira" };
+  if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
+  return writeStatusOf(sent.status, sent.text);
+}
+
+// ---- 204: một worklog theo id ----
+
+/** Thân của một worklog đọc hay sửa theo id (204 D-2): comment log tay có thể dài hơn 64 KiB; dài hơn 1 MiB → `not_jira`. */
+export const JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES = 1024 * 1024;
+
+/** Id worklog vào đường dẫn: chỉ chuỗi chữ số đã qua `isJiraWorklogId` (sai là lỗi lập trình → ném, không gửi request). */
+export function worklogIdSegment(id: string): string {
+  if (!isJiraWorklogId(id)) throw new TypeError("id worklog sai dạng");
+  return id;
+}
+
+/** Query của lần sửa (204 D-2): đổi ngày không đụng ước lượng còn lại của ticket. */
+export const WORKLOG_UPDATE_QUERY = "?adjustEstimate=leave";
+
+/** Thân của lần sửa (204 D-2): đúng một khoá. */
+export const worklogStartedBodyOf = (started: string): string => JSON.stringify({ started });
+
+/** Thân 2xx là worklog đúng dạng và đúng `id` đã hỏi; sai → `null`. */
+function entryOf(text: string, key: string, id: string, parse: WorklogParser): { readonly worklog: JiraWorklog; readonly restricted: boolean; readonly richComment: boolean } | null {
+  const body = parseJsonObject(text);
+  const worklog = body === null ? null : parse(body, key, null);
+  if (body === null || worklog === null || worklog.id !== id) return null;
+  return { worklog, restricted: body["visibility"] !== undefined && body["visibility"] !== null, richComment: isRichAdf(body["comment"]) };
+}
+
+/** Kết quả của `readWorklog` từ một request đã gửi. */
+export function entryReadOf(sent: Sent, key: string, id: string, parse: WorklogParser): JiraWorklogEntryRead {
+  return classifySent<JiraWorklogEntryRead>(sent, {
+    ok: (text) => {
+      const entry = entryOf(text, key, id, parse);
+      return entry === null ? { kind: "not_jira" } : { kind: "ok", ...entry };
+    },
+    tooBig: { kind: "not_jira" },
+    status: issueReadStatusOf,
+    unreachable: (reason) => ({ kind: "unreachable", reason }),
+  });
+}
+
+/** Kết quả của `updateWorklogStarted` từ một request đã gửi: 2xx không đọc được worklog → `not_jira` (không rõ đã sửa chưa). */
+export function updateResultOf(sent: Sent, key: string, id: string, parse: WorklogParser): JiraWorklogUpdate {
+  if (sent.kind === "body") {
+    const entry = entryOf(sent.text, key, id, parse);
+    return entry === null ? { kind: "not_jira" } : { kind: "updated", worklog: entry.worklog };
+  }
+  if (sent.kind === "too_big") return { kind: "not_jira" };
+  if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
+  return writeStatusOf(sent.status, sent.text);
+}
+
+// ---- 207: xoá một worklog ----
+
+/** Query của lần xoá (207): ước lượng còn lại của ticket đổi ngược với lúc log, vì lần log (096) để Jira tự trừ (mặc định `auto`). */
+export const WORKLOG_DELETE_QUERY = "?adjustEstimate=auto";
+
+/** Kết quả của `deleteWorklog` từ một request đã gửi: chỉ 204 là đã xoá; 2xx khác là trang lạ (vd. proxy, đăng nhập) → `not_jira`. */
+export function deleteResultOf(sent: Sent): JiraWorklogDelete {
+  if (sent.kind === "body") return sent.status === 204 ? { kind: "deleted" } : { kind: "not_jira" };
   if (sent.kind === "too_big") return { kind: "not_jira" };
   if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
   return writeStatusOf(sent.status, sent.text);

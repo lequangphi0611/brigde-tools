@@ -18,7 +18,7 @@ const EMPTY_STATS = {
 } as const;
 
 /**
- * Vòng poll (013a, ADR-0021): đọc project đang theo dõi (theo `seq`) mỗi đầu vòng, chạy chu kỳ từng project tuần tự.
+ * Vòng poll (013a, ADR-0021): đọc project đang theo dõi (theo `seq`) mỗi đầu vòng, chạy chu kỳ từng project tuần tự, bỏ qua project tạm dừng quét, thứ tự khi có project chờ quét bù: `scanOrder` (018); báo cáo luôn theo `seq`.
  * Lỗi của một project (kể cả ném lỗi lạ) chỉ làm project đó FAIL. Gọi `run()` khi đang chạy thì nhận kết quả vòng đó.
  */
 export class PollRound {
@@ -38,7 +38,7 @@ export class PollRound {
   private async runOnce(): Promise<PollRoundReport> {
     const { projects, createCycle, clock } = this.deps;
     const entries: ProjectPollReport[] = [];
-    for (const project of projects.list()) {
+    for (const project of scanOrder(projects.list())) {
       let report: PollReport;
       try {
         report = await createCycle(project).run();
@@ -47,8 +47,19 @@ export class PollRound {
       }
       entries.push({ seq: project.seq, projectId: project.id, finishedAt: clock.now().toISOString(), report });
     }
-    return summarize(entries);
+    return summarize(entries.sort((a, b) => a.seq - b.seq));
   }
+}
+
+/**
+ * Theo `seq`. 018: có board chờ quét bù thì nó đi sau board đang quét (issue nằm chung được board kia thấy trước, báo như thường) và trước board chưa lấy
+ * mốc (lấy mốc trước thì issue mới của board quét bù bị coi là issue cũ, không được dịch bù).
+ */
+function scanOrder(projects: readonly ActiveProject[]): ActiveProject[] {
+  const scanned = projects.filter((p) => !p.paused);
+  if (!scanned.some((p) => p.catchingUp)) return scanned;
+  const turn = (p: ActiveProject) => (p.awaitingBaseline ? 2 : p.catchingUp ? 1 : 0);
+  return scanned.sort((a, b) => turn(a) - turn(b) || a.seq - b.seq);
 }
 
 /** Trạng thái "nặng" nhất của vòng; không có project thì OK rỗng. */

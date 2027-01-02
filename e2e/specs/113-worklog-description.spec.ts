@@ -417,6 +417,9 @@ test("AC-2 Description dài: một dòng, tooltip toàn văn mở bằng chuột
   await page.keyboard.press("Tab");
   await expectNoTooltip(page, TID);
   await expect(desc).not.toBeFocused();
+  // (204) Dòng kế bắt đầu bằng checkbox chọn dòng, rồi mới tới link ticket.
+  await expect(dayRow(page, "10002").getByTestId("worklog-day-row-select")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(dayRow(page, "10002").getByTestId("worklog-day-row-issue")).toBeFocused();
 
   // Cửa sổ hẹp: tooltip vẫn trọn trong viewport, không bị khung cuộn của bảng che.

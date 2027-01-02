@@ -6,6 +6,7 @@ import { FakeJiraGateway, type FakeJiraIssueSeed } from "../../../test-harness/f
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
 import { GetJiraConnection, SaveJiraToken } from "./jira-connection.ts";
+import { JiraReadCache } from "./jira-read-cache.ts";
 import { JIRA_WORKLOG_READ_TIMEOUT_MS, ReadMyWorklogs } from "./read-my-worklogs.ts";
 import { JIRA_FLAVOR_SETTING_KEY } from "./jira-setup.ts";
 
@@ -119,7 +120,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
 
   it("gửi listWorklogs tới địa chỉ đã gắn với token của JiraCredentials.forUser, cửa sổ ±1 ngày, hạn tổng 30 giây, signal của request", async () => {
     let seen: { baseUrl: JiraBaseUrl; token: JiraAuth; window: JqlWindow; opts: JiraCallOptions } | null = null;
-    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (baseUrl, token, window, opts) => ((seen = { baseUrl, token, window, opts }), { kind: "ok", issues: 0, worklogs: [], requests: 1 }),
@@ -221,7 +222,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
   });
 
   it("cổng ném (lỗi lắp ráp) → unreachable/network, message không đi tiếp", async () => {
-    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (): Promise<JiraWorklogRead> => Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`)),
@@ -336,6 +337,9 @@ describe("ReadMyWorklogs trên Jira Cloud (102 D-6, AC-10)", () => {
       listWorklogs: (u: JiraBaseUrl, a: JiraAuth, w: JqlWindow, o: JiraCallOptions): Promise<JiraWorklogRead> => (seen.push(a), jira.listWorklogs(u, a, w, o)),
       readIssue: (u, a, k, o) => jira.readIssue(u, a, k, o),
       addWorklog: (u, a, k, r, o) => jira.addWorklog(u, a, k, r, o),
+      readWorklog: (u, a, k, id, o) => jira.readWorklog(u, a, k, id, o),
+      updateWorklogStarted: (u, a, k, id, s, o) => jira.updateWorklogStarted(u, a, k, id, s, o),
+      deleteWorklog: (u, a, k, id, o) => jira.deleteWorklog(u, a, k, id, o),
     };
     const s = setup({ gateway });
     s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
@@ -369,5 +373,34 @@ describe("ReadMyWorklogs trên Jira Cloud (102 D-6, AC-10)", () => {
     s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
     expect(await s.reader.day(MAI, "2026-12-11")).toEqual({ ok: false, error: "needs_reentry" });
     expect(s.jira.stats().worklogReads).toBe(0);
+  });
+});
+
+describe("ReadMyWorklogs nạp JiraReadCache (205)", () => {
+  it("đọc xong thì nhớ worklog của mình; app ghi worklog trong lúc đang đọc thì bỏ kết quả đó", async () => {
+    const s = setup();
+    await s.connect();
+    s.jira.setWorklogs(T_MAI, { issues: DATA_MAI });
+    const cache = new JiraReadCache(s.clock);
+    let duringRead = () => {};
+    const gateway = new Proxy(s.jira, {
+      get: (target, key) => {
+        if (key === "listWorklogs") return async (...args: Parameters<JiraGateway["listWorklogs"]>) => (duringRead(), target.listWorklogs(...args));
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const reader = new ReadMyWorklogs({ credentials: s.credentials, gateway, clock: s.clock, log: s.deps.log, cache });
+    const remembered = () => {
+      const credential = s.credentials.forUser(MAI);
+      if (!credential.ok) throw new Error(credential.reason);
+      return cache.dayOf(credential, "2026-12-11" as Parameters<JiraReadCache["dayOf"]>[1])?.map((w) => w.id) ?? null;
+    };
+    duringRead = () => cache.forgetDays(MAI);
+    expect((await reader.day(MAI, undefined)).ok).toBe(true);
+    expect(remembered()).toBeNull();
+    duringRead = () => {};
+    await reader.day(MAI, undefined);
+    expect(remembered()).toEqual(["10001", "10002", "10004"]);
   });
 });

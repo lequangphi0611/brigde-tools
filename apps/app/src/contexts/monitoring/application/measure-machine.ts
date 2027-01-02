@@ -1,4 +1,4 @@
-import type { MachineProbe } from "../../../shared/ports/machine-probe.port.ts";
+import type { MachineProbe, MachineReading } from "../../../shared/ports/machine-probe.port.ts";
 import type { SpeedSeries } from "../domain/speed.ts";
 import type { RecordSpeed } from "./record-speed.ts";
 
@@ -17,6 +17,8 @@ export interface MeasureMachineDeps {
   readonly probe: MachineProbe;
   /** Job dịch đang chờ lâu nhất đã chờ bao lâu (ms); `null` khi không có, hoặc hàng đợi đang tạm dừng. */
   readonly longestTranslateWait: () => number | null;
+  /** (227) Gọi cuối mỗi nhịp, sau khi đã ghi, kèm số vừa đọc: DB hỏng thì số đó không có ở đâu khác. `null` khi không đọc được máy. */
+  readonly afterBeat?: (reading: MachineReading | null) => void;
   /** Hẹn giờ; trả hàm huỷ. Mặc định `setTimeout` (unref). */
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
 }
@@ -48,9 +50,10 @@ export class MeasureMachine {
 
   /** Một nhịp. Phần nào hỏng thì bỏ phần đó. */
   run(): void {
-    const { record, probe, longestTranslateWait } = this.deps;
+    const { record, probe, longestTranslateWait, afterBeat } = this.deps;
+    let reading: MachineReading | null = null;
     quietly(() => {
-      const reading = probe.read();
+      reading = probe.read();
       record.machine(reading);
       if (reading.longestStallMs <= MAX_STALL_MS) record.record({ ...APP_STALL, ms: reading.longestStallMs, outcome: "ok" });
     });
@@ -59,6 +62,7 @@ export class MeasureMachine {
       if (waited !== null) record.raise(TRANSLATE_WAIT, waited);
     });
     record.flush();
+    quietly(() => afterBeat?.(reading));
   }
 
   private arm(): void {

@@ -1,6 +1,7 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
+import { SCANNING, type BoardScan, type BoardScanState } from "../domain/board-scan.ts";
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
@@ -54,6 +55,10 @@ interface ProjectRow {
   added_by_user_id: number | null;
   added_at: string | null;
   restricted: number;
+  scan_state: BoardScanState;
+  scan_paused_at: string | null;
+  scan_paused_by_user_id: number | null;
+  scan_resumed_at: string | null;
 }
 
 interface IssueRow {
@@ -68,6 +73,8 @@ interface IssueRow {
   assignees: string | null;
   listening?: number | null;
   closed_since: string | null;
+  contents_cleaned_at: string | null;
+  contents_fetched_at: string | null;
 }
 
 interface IssueCardRow {
@@ -80,6 +87,9 @@ interface IssueCardRow {
 }
 
 const toCard = (r: IssueCardRow): IssueCard => ({ issueId: r.issue_id, repo: r.repo, number: r.number, url: r.url, title: r.title, ghUpdatedAt: r.gh_updated_at });
+
+/** 230: điều kiện SQL của `hasCleanedContents` (giờ ISO UTC từ `Clock` nên so chuỗi được). */
+const CLEANED_SQL = "contents_cleaned_at IS NOT NULL AND COALESCE(contents_fetched_at, '') < contents_cleaned_at";
 
 /** Hàng `issue` ghép dấu đọc của một người xem (103); cột dấu đặt tên riêng để không trùng `issue.unread_since` (không dùng nữa). */
 interface ReadStateRow {
@@ -138,6 +148,7 @@ const toProject = (r: ProjectRow): TrackedProject => ({
       : null,
   addedBy: r.added_by_user_id !== null && r.added_at !== null ? { userId: r.added_by_user_id, at: r.added_at } : null,
   restricted: r.restricted === 1,
+  scan: { state: r.scan_state, pausedAt: r.scan_paused_at, pausedBy: r.scan_paused_by_user_id, resumedAt: r.scan_resumed_at },
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -152,6 +163,8 @@ const toIssue = (r: IssueRow): StoredIssue => ({
   assignees: r.assignees === null ? null : (JSON.parse(r.assignees) as string[]),
   ...(r.listening === 0 || r.listening === 1 ? { listening: r.listening === 1 } : {}),
   ...(r.closed_since !== null ? { closedSince: r.closed_since } : {}),
+  ...(r.contents_cleaned_at !== null ? { contentsCleanedAt: r.contents_cleaned_at } : {}),
+  ...(r.contents_fetched_at !== null ? { contentsFetchedAt: r.contents_fetched_at } : {}),
 });
 
 const toContent = (r: ContentRow): Content & { issueId: string } => ({
@@ -230,6 +243,12 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   setProjectRestricted(id: string, restricted: boolean): void {
     this.db.raw.prepare("UPDATE tracked_project SET restricted = ? WHERE id = ?").run(restricted ? 1 : 0, id);
+  }
+
+  saveBoardScan(id: string, scan: BoardScan): void {
+    this.db.raw
+      .prepare("UPDATE tracked_project SET scan_state = ?, scan_paused_at = ?, scan_paused_by_user_id = ?, scan_resumed_at = ? WHERE id = ?")
+      .run(scan.state, scan.pausedAt, scan.pausedBy, scan.resumedAt, id);
   }
 
   recordSelfGrant(projectId: string, userId: number, at: string): void {
@@ -322,6 +341,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   markProjectRemoved(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ?, baselined_at = NULL, last_polled_at = NULL, last_poll_finished_at = NULL, last_poll_status = NULL, last_poll_reason = NULL WHERE id = ?").run(at, id);
+    this.saveBoardScan(id, SCANNING);
   }
 
   purgeIssues(issueIds: readonly string[]): void {
@@ -385,11 +405,11 @@ export class SqliteTrackingRepository implements TrackingRepository {
       const marks = chunk.map(() => "?").join(", ");
       const rows = this.db.raw
         .prepare(
-          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, pi.status, p.removed_at, p.baselined_at
+          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, pi.status, p.removed_at, p.baselined_at, p.scan_state
            FROM project_issue pi JOIN tracked_project p ON p.id = pi.project_id
            WHERE pi.issue_id IN (${marks}) ORDER BY p.seq, pi.issue_id`,
         )
-        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; status: string | null; removed_at: string | null; baselined_at: string | null }>;
+        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; status: string | null; removed_at: string | null; baselined_at: string | null; scan_state: BoardScanState }>;
       for (const r of rows) {
         out.push({
           projectId: r.project_id,
@@ -398,6 +418,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
           onBoard: r.on_board === 1,
           status: r.status,
           projectActive: r.removed_at === null,
+          projectScanned: r.removed_at === null && r.scan_state === "on",
           projectBaselined: r.baselined_at !== null,
         });
       }
@@ -590,6 +611,71 @@ export class SqliteTrackingRepository implements TrackingRepository {
   listContents(issueId: string): Array<Content & { issueId: string }> {
     const rows = this.db.raw.prepare("SELECT * FROM content WHERE issue_id = ? ORDER BY rowid").all(issueId) as unknown as ContentRow[];
     return rows.map(toContent);
+  }
+
+  listClosedWithContents(): StoredIssue[] {
+    return (this.db.raw.prepare(`SELECT * FROM issue WHERE closed = 1 AND closed_since IS NOT NULL AND contents_loaded = 1 AND NOT (${CLEANED_SQL})`).all() as unknown as IssueRow[]).map(toIssue);
+  }
+
+  cleanContents(issueIds: readonly string[], at: string): void {
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      this.db.raw.prepare(`DELETE FROM content WHERE kind <> 'title' AND issue_id IN (${marks})`).run(...chunk);
+      this.db.raw.prepare(`UPDATE issue SET contents_cleaned_at = ? WHERE id IN (${marks})`).run(at, ...chunk);
+    }
+  }
+
+  restoreContents(issueId: string): void {
+    this.db.raw.prepare("UPDATE issue SET contents_cleaned_at = NULL WHERE id = ?").run(issueId);
+  }
+
+  setContentsFetched(issueId: string, at: string): void {
+    this.db.raw.prepare("UPDATE issue SET contents_fetched_at = ? WHERE id = ?").run(at, issueId);
+  }
+
+  countCleaned(): number {
+    return (this.db.raw.prepare(`SELECT count(*) AS n FROM issue WHERE ${CLEANED_SQL}`).get() as { n: number }).n;
+  }
+
+  cleanableBytesOf(issueIds: readonly string[]): Map<string, number> {
+    const rows = this.rowsOf<{ issue_id: string; bytes: number }>(issueIds, (marks) => `SELECT issue_id, SUM(octet_length(text)) AS bytes FROM content WHERE kind <> 'title' AND issue_id IN (${marks}) GROUP BY issue_id`);
+    return new Map(rows.map((r) => [r.issue_id, r.bytes]));
+  }
+
+  pinnedIssues(issueIds: readonly string[]): Set<string> {
+    return new Set(this.rowsOf<{ issue_id: string }>(issueIds, (marks) => `SELECT DISTINCT issue_id FROM issue_inbox_pin WHERE issue_id IN (${marks})`).map((r) => r.issue_id));
+  }
+
+  markedUnreadIssues(issueIds: readonly string[]): Set<string> {
+    return new Set(this.rowsOf<{ issue_id: string }>(issueIds, (marks) => `SELECT DISTINCT issue_id FROM issue_read_mark WHERE unread_since IS NOT NULL AND issue_id IN (${marks})`).map((r) => r.issue_id));
+  }
+
+  listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>> {
+    const out = new Map<string, Map<ViewerId, ManualInterest>>();
+    for (const r of this.rowsOf<{ issue_id: string; viewer_id: string; state: ManualInterest["state"]; at: string }>(issueIds, (marks) => `SELECT issue_id, viewer_id, state, at FROM issue_interest WHERE issue_id IN (${marks})`)) {
+      const byViewer = out.get(r.issue_id) ?? new Map<ViewerId, ManualInterest>();
+      out.set(r.issue_id, byViewer.set(r.viewer_id, { state: r.state, at: r.at }));
+    }
+    return out;
+  }
+
+  listLastTranslatedAt(issueIds: readonly string[]): Map<string, string> {
+    const rows = this.rowsOf<{ id: string; at: string }>(issueIds, (marks) => `SELECT id, last_translated_at AS at FROM issue WHERE last_translated_at IS NOT NULL AND id IN (${marks})`);
+    return new Map(rows.map((r) => [r.id, r.at]));
+  }
+
+  /** Đọc theo lô một câu chỉ nhận danh sách id. */
+  private rowsOf<R>(ids: readonly string[], sql: (marks: string) => string): R[] {
+    return [...chunks(ids)].flatMap((chunk) => this.db.raw.prepare(sql(chunk.map(() => "?").join(", "))).all(...chunk) as unknown as R[]);
+  }
+
+  contentBytesOf(issueIds: readonly string[]): number {
+    let bytes = 0;
+    for (const chunk of chunks(issueIds)) {
+      const row = this.db.raw.prepare(`SELECT COALESCE(SUM(octet_length(text)), 0) AS bytes FROM content WHERE issue_id IN (${chunk.map(() => "?").join(", ")})`).get(...chunk) as { bytes: number };
+      bytes += row.bytes;
+    }
+    return bytes;
   }
 
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }> {

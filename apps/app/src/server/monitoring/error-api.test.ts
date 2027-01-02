@@ -149,6 +149,18 @@ describe("hệ ngoài hỏng (221)", () => {
     ]);
     expect([rows[0]![0], typeof rows[1]![0]]).toEqual([null, "number"]);
   });
+
+  it("AC-2 tài khoản GitHub chung thiếu quyền: người dùng bấm hay lúc quét đều là lỗi của GitHub, cùng một mã", async () => {
+    await harness("/github/failures", { count: 1, reason: "scope_missing" });
+    await harness("/poll", {});
+    await harness("/github/failures", { count: 1, reason: "scope_missing" });
+    const res = await send("POST", "/api/projects/inspect", admin(), { url: "https://ghes.example/orgs/fake/projects/9" });
+    expect([res.status, await res.json()]).toEqual([502, { error: "github_failed", reason: "scope_missing" }]);
+    expect((await seen()).map((r) => r.slice(1))).toEqual([
+      ["translator", "external", "github_failed:scope_missing", "poll", 1],
+      ["translator", "external", "github_failed:scope_missing", "POST /api/projects/inspect", 1],
+    ]);
+  });
 });
 
 describe("log lô lên Jira (221)", () => {
@@ -193,6 +205,27 @@ describe("createErrorWatch: response và lỗi tự báo của cùng một reque
     await w.hono.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: "{}" });
     return w.codes();
   };
+
+  it("206: việc nền chạy trong `within` thì lỗi thuộc về người và chỗ đã khai, mỗi lỗi như nhau một lần; lần chạy sau tính lại", async () => {
+    const recorded: AppError[] = [];
+    const watch = createErrorWatch({ record: { record: (e) => void recorded.push(e) }, sqliteCodeOf: () => undefined });
+    const round = () =>
+      watch.within({ source: "auto-log", userId: 7 }, async () => {
+        watch.reporter.report(jira);
+        await Promise.resolve();
+        watch.reporter.report(jira);
+        watch.reporter.report({ kind: "input", tool: "todo", code: "worklog_refused", detail: "rejected", userId: 7 });
+        return "xong";
+      });
+    expect(await round()).toBe("xong");
+    const once = [
+      { userId: 7, tool: "todo", kind: "external", code: "jira_failed:timeout", source: "auto-log" },
+      { userId: 7, tool: "todo", kind: "input", code: "worklog_refused:rejected", source: "auto-log" },
+    ];
+    expect(recorded).toEqual(once);
+    await round();
+    expect(recorded).toEqual([...once, ...once]);
+  });
 
   it("cùng hệ ngoài thì không ghi lại; hệ ngoài khác hỏng trong cùng request thì ghi cả hai", async () => {
     expect(await run([jira], 502, { error: "jira_read_failed", read: { kind: "unreachable", reason: "timeout" } })).toEqual(["external jira_failed:timeout"]);

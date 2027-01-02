@@ -7,6 +7,7 @@ import type { AiApiCheck, AiProviderName, ClaudeCliCheck, EnvironmentState, GitH
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
 import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
+import { boardScanInfo, type BoardScanInfo } from "./project-info.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../contexts/tracking/domain/poll-record.ts";
@@ -48,6 +49,7 @@ export interface PollProjectView {
   readonly ownerType: "org" | "user";
   readonly number: number;
   readonly last: ProjectPollRecord | null;
+  readonly scan: BoardScanInfo;
 }
 
 /** DTO của trang tình trạng (009); JSON của `GET /api/status` đúng hình này. */
@@ -115,6 +117,8 @@ export interface StatusQueryDeps {
   readonly backupStatus: () => BackupStatus | null;
 }
 
+type LastPoll = ReturnType<StatusQueryDeps["pollRecords"]["last"]>;
+
 const engineRunView = (r: EngineRunRecord): EngineRunView => ({ at: r.at, outcome: r.outcome, provider: r.provider ?? null });
 
 /**
@@ -167,7 +171,7 @@ export class StatusQuery {
         lastSuccessAt: deps.pollRecords.lastSuccessAt(),
         overdue,
         configured: this.configured(),
-        projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll })),
+        projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll, scan: boardScanInfo(p) })),
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine ? engineRunView(engine) : null,
@@ -183,19 +187,31 @@ export class StatusQuery {
     return this.deps.configuredProjects.list().length > 0;
   }
 
-  private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
-    if (!this.configured()) return false;
-    return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
+  /**
+   * (018) Bản ghi vòng quét còn nói lên lỗi hay trễ không, và trễ tính từ lúc nào. Tạm dừng hết thì vòng poll trống: không lỗi, không trễ. Mọi board đều được
+   * quét lại sau bản ghi cuối (ghi lúc hết vòng) thì bản ghi là của trước khi dừng: bỏ qua, tính trễ từ lần bấm sớm nhất.
+   */
+  private watch(lastPoll: LastPoll): { readonly scanning: boolean; readonly lastPoll: LastPoll; readonly since: string | null } {
+    const scanned = this.deps.configuredProjects.list().filter((p) => !p.paused);
+    const resumed = scanned.flatMap((p) => (p.resumedAt !== undefined && (lastPoll === null || Date.parse(lastPoll.finishedAt) < Date.parse(p.resumedAt)) ? p.resumedAt : []));
+    if (scanned.length === 0 || resumed.length < scanned.length) return { scanning: scanned.length > 0, lastPoll, since: lastPoll?.finishedAt ?? null };
+    return { scanning: true, lastPoll: null, since: resumed.sort()[0]! };
+  }
+
+  private overdue(lastPoll: LastPoll): boolean {
+    const { scanning, since } = this.watch(lastPoll);
+    return scanning && pollOverdue(since, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
   }
 
   private problems(
     environment: EnvironmentState,
     aiProvider: AiProviderName,
-    lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
+    lastPoll: LastPoll,
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
     backup: BackupStatus | null,
   ): StatusProblem[] {
-    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun, backupFailed: backup !== null });
+    const watch = this.watch(lastPoll);
+    return statusProblems({ environment, aiProvider, lastPoll: watch.lastPoll, pollOverdue, pollConfigured: watch.scanning, lastEngineRun, backupFailed: backup !== null });
   }
 }

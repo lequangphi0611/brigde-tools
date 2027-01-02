@@ -1,0 +1,25 @@
+/* Trang Mức sử dụng (224). Phần chung của nhóm Vận hành ở `../Operations.module.css`. */
+.totals { max-width: 720px; }
+.totals th:first-child { width: 37%; }
+.totals tbody th { font-weight: 400; }
+.state { display: block; }
+.cell[data-state="idle"] .state, .cell[data-state="not_started"] .state { color: var(--status-warning); }
+.cell[data-state="none"] .state, .cell[data-state="unused"] .state { color: var(--ink-muted); }
+.bars { display: block; max-width: 100%; margin-top: var(--space-1); }
+.bar { fill: var(--ai); }
+.axis { fill: var(--border); }
+
+.reasons { list-style: none; margin: 0; padding: 0; }
+.reason { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+.names { overflow-wrap: anywhere; }
+
+@media (min-width: 600px) {
+  .reason { display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: var(--space-2); }
+  .reason > :first-child { grid-row: 1 / span 2; }
+  .reason > :not(:first-child) { grid-column: 2; }
+}
+
+/* Cùng ngưỡng khối xếp dọc của `Operations.module.css`: ẩn ô chưa cấp. */
+@media (max-width: 1099px) {
+  .people .blank, .people td[data-state="none"] { display: none; }
+}

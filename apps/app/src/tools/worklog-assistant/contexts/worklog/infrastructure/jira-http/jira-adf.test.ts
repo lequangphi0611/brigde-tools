@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { worklogDescriptionOf } from "../../domain/jira-worklog.ts";
-import { ADF_MAX_DEPTH, ADF_MAX_NODES, adfDocOf, adfPlainTextOf, withPlainTextComment } from "./jira-adf.ts";
+import { ADF_MAX_DEPTH, ADF_MAX_NODES, adfDocOf, adfPlainTextOf, isRichAdf, withPlainTextComment } from "./jira-adf.ts";
 
 // ---- 113 D-2, AC-8: ADF → chữ ----
 const doc = (...content: unknown[]) => ({ type: "doc", version: 1, content });
@@ -126,5 +126,30 @@ describe("withPlainTextComment (113 D-2)", () => {
     expect(withPlainTextComment({ id: "1" })).toEqual({ id: "1", comment: null });
     expect(withPlainTextComment("x")).toBe("x");
     expect(withPlainTextComment(null)).toBeNull();
+  });
+});
+
+describe("207 isRichAdf: mô tả có thứ mà chữ thuần không giữ", () => {
+  const doc = (...content: unknown[]) => ({ type: "doc", version: 1, content });
+  const p = (...content: unknown[]) => ({ type: "paragraph", content });
+  const text = (t: string, extra: object = {}) => ({ type: "text", text: t, ...extra });
+
+  it("chữ tool tự ghi, nhiều đoạn chữ trơn, thuộc tính Jira tự thêm, chuỗi Server, không có comment → false", () => {
+    const plain = [adfDocOf("Sửa form\n\nđăng nhập"), adfDocOf(""), doc(p(text("a")), p()), doc({ type: "paragraph" }), doc({ ...p({ ...text("a"), marks: [] }, { type: "hardBreak", attrs: { text: "\n" } }), attrs: { localId: "x1" } }), "h1. *a*", null, undefined];
+    for (const c of plain) expect(isRichAdf(c), JSON.stringify(c)).toBe(false);
+  });
+
+  it.each([
+    ["ảnh", doc(p(text("a")), { type: "mediaSingle", content: [{ type: "media", attrs: { id: "1" } }] })],
+    ["thẻ link", doc(p(text("a")), { type: "blockCard", attrs: { url: "https://x.invalid" } })],
+    ["link trên chữ", doc(p(text("a", { marks: [{ type: "link", attrs: { href: "https://x.invalid" } }] })))],
+    ["chữ đậm", doc(p(text("a", { marks: [{ type: "strong" }] })))],
+    ["ngày", doc(p(text("a"), { type: "date", attrs: { timestamp: "1" } }))],
+    ["danh sách", doc({ type: "bulletList", content: [{ type: "listItem", content: [p(text("a"))] }] })],
+    ["căn lề", doc({ ...p(text("a")), attrs: { textAlign: "center" } })],
+    ["khối lạ", doc({ type: "extension" })],
+    ["không phải doc", { type: "paragraph", content: [] }],
+  ])("%s → true", (_what, raw) => {
+    expect(isRichAdf(raw)).toBe(true);
   });
 });

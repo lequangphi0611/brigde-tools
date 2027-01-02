@@ -20,6 +20,8 @@ export interface EditExampleRepository {
   listReadableForRuleSet(ownerUserId: number, ruleSetId: number): EditExample[];
   /** Xoá ví dụ `id` của chính người này; không có hoặc của người khác → `false`, không đổi gì. */
   delete(ownerUserId: number, id: number): boolean;
+  /** (207) Xoá ví dụ sinh ra từ một dòng đã log của người này, khi lần log đó được hoàn tác. Không có thì thôi. */
+  deleteOfLogged(ownerUserId: number, loggedEntryId: number): void;
   /** Chỉ test: số ví dụ của người này (mọi bộ). */
   countOf(ownerUserId: number): number;
 }

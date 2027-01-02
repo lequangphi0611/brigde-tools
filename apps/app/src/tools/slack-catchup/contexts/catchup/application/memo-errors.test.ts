@@ -23,6 +23,14 @@ describe("memoErrorsOf (221)", () => {
     expect(of("failed", "no_channel_read", "needs_reentry")).toEqual([["input", "memo_failed", "no_channel_read"]]);
   });
 
+  it("225: key AI riêng bị từ chối hay hết hạn mức là lỗi thao tác của người đó; key chung, hay AI hỏng kiểu khác, là lỗi của AI", () => {
+    const kindOf = (reason: string, key?: "user" | "app") => memoErrorsOf(7, { status: "partial", reason, channels: [] }, key)[0]?.kind;
+    for (const reason of ["key_rejected", "access_denied", "rate_limited"]) {
+      expect([reason, kindOf(reason, "user"), kindOf(reason, "app"), kindOf(reason)]).toEqual([reason, "input", "external", "external"]);
+    }
+    expect(kindOf("timeout", "user")).toBe("external");
+  });
+
   it("báo cho chủ memo", () => {
     expect(memoErrorsOf(7, { status: "failed", reason: "internal", channels: [] })).toMatchObject([{ userId: 7, tool: "slack-catchup", source: "memo" }]);
   });

@@ -1,5 +1,6 @@
 import type { NavBadge } from "../../../shared/router/tool-definition.ts";
 import { formatDateTime, formatTime } from "../../../shared/lib/format-time.ts";
+import type { BoardScanDto } from "../../../tools/translator/shared/board-scan.ts";
 import { listCopy } from "./project-list-copy.ts";
 
 /** Mục hoạt động của một board (120a D-7: `added`; 119: `self_granted` = một lượt tự cấp quyền xem). */
@@ -22,6 +23,8 @@ export interface ProjectManageRowDto {
   readonly memberCount: number;
   /** (119) Board hạn chế: member không tự cấp được. */
   readonly restricted: boolean;
+  /** (018) Trạng thái quét; `pausedBy` là tên admin đã tạm dừng, `null` khi đang quét hoặc tài khoản không còn. */
+  readonly scan?: BoardScanDto & { readonly pausedBy: string | null };
   readonly activity: readonly ProjectActivityDto[];
 }
 

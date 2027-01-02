@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin bật được \"Tự dọn dữ liệu cũ\" ở trang Dữ liệu, sau khi xem trước những gì sẽ bị xoá."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn mở được issue đã dọn và bấm \"Tải lại\" để đọc lại nội dung từ GitHub."
+    }
+  ]
+}

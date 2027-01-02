@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueRowDto } from "./api.ts";
-import { confirmCopy, confirmKindOf, groupHeading, isQueueEmpty, isRetryWaiting, keySourceLine, pausedBadge, reasonLabel, requesterLine, retryAtText, rowErrorText, rowLabel, rowMeta } from "./queue-labels.ts";
+import { confirmCopy, confirmKindOf, groupHeading, heldLine, isQueueEmpty, isRetryWaiting, keySourceLine, pausedBadge, reasonLabel, requesterLine, retryAtText, rowErrorText, rowLabel, rowMeta } from "./queue-labels.ts";
 
 const row = (over: Partial<QueueRowDto> = {}): QueueRowDto => ({
   jobId: 1, issueId: "I_A", repo: "acme/web", number: 12, projectTitle: "Board", titleSource: "t", titleTranslation: null, state: "waiting",
@@ -55,5 +55,17 @@ describe("116 UI-2 người yêu cầu + nguồn key", () => {
     expect(keySourceLine(row({ requester: null, keySource: "app" }))).toEqual({ source: "app", text: "Key của app" });
     expect(keySourceLine(row({ requester: mem, keySource: "cli" }))).toEqual({ source: "cli", text: "Claude CLI" });
     expect(keySourceLine(row({ requester: mem, keySource: null }))).toEqual({ source: "none", text: "Chưa chọn key" });
+  });
+});
+
+describe("board tạm dừng quét (018)", () => {
+  it("lý do catch_up là Dịch bù", () => {
+    expect(reasonLabel("catch_up")).toBe("Dịch bù");
+  });
+
+  it("dòng số bản dịch đang giữ chỉ khi có", () => {
+    expect(heldLine(12)).toBe("Ngoài ra có 12 bản dịch đang giữ vì board tạm dừng quét. App dịch khi board được quét lại, hoặc khi có người bấm Dịch ngay.");
+    expect(heldLine(0)).toBeNull();
+    expect(heldLine(undefined)).toBeNull();
   });
 });

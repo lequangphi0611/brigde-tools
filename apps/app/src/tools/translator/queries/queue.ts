@@ -27,7 +27,7 @@ export interface QueueJobRow {
   readonly state: QueueJobState;
   /** Số nội dung trong job. */
   readonly itemCount: number;
-  /** Lý do mạnh nhất trong các mục (`new_issue` > `new_comment` > `requested` > `edited`). */
+  /** Lý do mạnh nhất trong các mục (`new_issue` > `new_comment` > `requested` > `edited` > `catch_up`). */
   readonly reason: JobItemReason;
   readonly createdAt: string;
   /** Chỉ job đang dịch. */
@@ -59,6 +59,8 @@ export interface QueueView {
   /** Theo thứ tự worker sẽ lấy. */
   readonly waiting: readonly QueueJobRow[];
   readonly failed: readonly QueueJobRow[];
+  /** (018) Số job giữ lại vì board tạm dừng quét; không nằm trong `waiting`. */
+  readonly held: number;
 }
 
 /**
@@ -113,7 +115,7 @@ export class QueueQuery {
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
           state,
           itemCount: job.items.length,
-          reason: job.items.map((i) => i.reason).reduce<JobItemReason>(strongerReason, "edited"),
+          reason: job.items.map((i) => i.reason).reduce<JobItemReason>(strongerReason, "catch_up"),
           createdAt: job.createdAt,
           startedAt: state === "running" ? job.startedAt : null,
           nextAttemptAt: state === "waiting" ? job.nextAttemptAt : null,
@@ -130,6 +132,7 @@ export class QueueQuery {
         running: queue.running.map((j) => row(j, "running")),
         waiting: queue.waiting.map((j) => row(j, "waiting")),
         failed: queue.failed.map((j) => row(j, "failed")),
+        held: queue.held,
       };
     });
   }

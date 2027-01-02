@@ -219,7 +219,10 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
       </p>
     ) : null;
   const commitment = (
-    <p id={commitmentId} className={`${styles.muted} t-meta`} data-testid="worklog-jira-token-commitment">{fc.commitment}</p>
+    <>
+      <p id={commitmentId} className={`${styles.muted} t-meta`} data-testid="worklog-jira-token-commitment">{fc.commitment}</p>
+      <p className={`${styles.muted} t-meta`} data-testid="worklog-jira-token-auto-log-note">{copy.autoLogNote}</p>
+    </>
   );
 
   const form = (

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Trên bảng nháp, bạn chuyển vài dòng hoặc cả ngày sang ngày khác bằng nút \"Chuyển ngày…\"; chưa gì lên Jira."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Ở hộp xác nhận log, bạn chuyển dòng hoặc cả ngày sang ngày khác bằng \"Chuyển ngày…\" ngay trước khi bấm log, không cần quay lại bảng."
+    }
+  ]
+}

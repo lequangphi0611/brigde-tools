@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS, type TranslationFailureReason } from "@app/core-translate";
 import type { PollRecorder } from "../contexts/tracking/application/poll-recorder.ts";
+import type { CleanIssueContents } from "../contexts/tracking/application/clean-issue-contents.ts";
 import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
 import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
@@ -78,6 +79,7 @@ export interface TranslatorHarnessDeps {
   github: FakeGitHub;
   notifier: RecordingNotifier;
   pollCycle: PollRecorder;
+  contentCleanup: CleanIssueContents;
   claudeCliProbe: ScriptedClaudeCliProbe;
   projects: HarnessProjects;
   environmentChecks: EnvironmentChecks;
@@ -162,6 +164,8 @@ export function translatorHarness(deps: TranslatorHarnessDeps): TranslatorHarnes
     if (deps.projects.list().length === 0) return c.json({ error: "no_project" }, 409);
     return c.json(await deps.pollCycle.run());
   });
+  /** Chạy một lượt dọn nội dung issue đã đóng (230); trả `{ run }`, `run` là `CleanupRun`, hoặc `null` khi đang tắt. */
+  r.post("/issue-cleanup", async (c) => c.json({ run: await deps.contentCleanup.run() }));
   /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006), rồi gửi hết toast đang chờ (007); trả `TranslationReport`. */
   r.post("/translate", async (c) => {
     const report = await deps.translationWorker.drain();

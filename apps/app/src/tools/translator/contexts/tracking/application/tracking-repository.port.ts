@@ -1,4 +1,5 @@
 import type { AssigneeSet } from "../domain/assignee-change.ts";
+import type { BoardScan } from "../domain/board-scan.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueRelations } from "../domain/issue-relations.ts";
@@ -49,11 +50,13 @@ export interface TrackingRepository {
   /**
    * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
    * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng). (119) Có `restricted` thì ghi
-   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng).
+   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng). (018) Không đụng việc quét của board: bên gọi tự cho quét lại board bị bỏ lúc đang tạm dừng (`resumeScan`).
    */
   reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy; restricted?: boolean }): void;
   /** (119, D-1) Ghi cờ "board hạn chế" của hàng đã có; không đụng cột khác. Gọi trong `UnitOfWork.run`. */
   setProjectRestricted(id: string, restricted: boolean): void;
+  /** (018) Ghi việc quét của board; không đụng cột khác. Gọi trong `UnitOfWork.run`. */
+  saveBoardScan(id: string, scan: BoardScan): void;
   /** (119, D-5) Ghi một lượt tự cấp (bảng `project_self_grant`; project phải tồn tại, FK). `at` ISO UTC từ `Clock`. */
   recordSelfGrant(projectId: string, userId: number, at: string): void;
   /** (119, D-5) Lượt tự cấp của các project đã cho, mỗi project theo `at` tăng dần; project không có lượt nào thì vắng trong map. */
@@ -64,7 +67,7 @@ export interface TrackingRepository {
   removeProject(id: string, at: string): void;
   /**
    * 120a (D-3): gỡ board: `removedAt = at`, `baselinedAt = null` (thêm lại thì lấy mốc lại), `lastPolledAt = null` và `lastPoll` xoá
-   * (thêm lại là board chưa quét); `seq`, `addedBy`, `title`, `source`, `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
+   * (thêm lại là board chưa quét), (018) việc quét về mặc định; `seq`, `addedBy`, `title`, `source`, `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
    */
   markProjectRemoved(id: string, at: string): void;
   /**
@@ -130,10 +133,32 @@ export interface TrackingRepository {
   setListening(issueId: string, listening: boolean | null): void;
   /**
    * Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng).
-   * (229) `closed = false` thì xoá "Đóng từ lúc"; `closed = true` thì giữ nguyên mốc: bên gọi làm issue thành đóng phải gọi thêm `setIssueClosed`.
+   * (230) Không đụng `contentsCleanedAt`, `contentsFetchedAt`. (229) `closed = false` thì xoá "Đóng từ lúc"; `closed = true` thì giữ nguyên mốc: bên gọi làm issue thành đóng phải gọi thêm `setIssueClosed`.
    */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
+  /** Chỉ đọc (230): mọi issue đang đóng hiệu lực, có "Đóng từ lúc", đã tải nội dung và nội dung đang còn (`hasCleanedContents` là sai). */
+  listClosedWithContents(): StoredIssue[];
+  /** 230: xoá mọi content trừ title của các issue đã cho và ghi `contentsCleanedAt = at`. Không đụng bảng khác. Gọi trong `UnitOfWork.run`. */
+  cleanContents(issueIds: readonly string[], at: string): void;
+  /** 230: issue đã mở lại và nội dung đã lấy lại: bỏ `contentsCleanedAt`. */
+  restoreContents(issueId: string): void;
+  /** 230: ghi `contentsFetchedAt`; không đụng cột khác. */
+  setContentsFetched(issueId: string, at: string): void;
+  /** Chỉ đọc (230): số issue đang ở trạng thái đã dọn nội dung. */
+  countCleaned(): number;
+  /** Chỉ đọc theo lô (230): cỡ chữ (byte) mà `cleanContents` sẽ xoá, theo issue. Issue không có gì để xoá thì vắng. */
+  cleanableBytesOf(issueIds: readonly string[]): Map<string, number>;
+  /** Chỉ đọc theo lô (230): issue có ít nhất một người đang Ghim ở Inbox, bất kể ai. */
+  pinnedIssues(issueIds: readonly string[]): Set<string>;
+  /** Chỉ đọc theo lô (230): issue có ít nhất một người đã bấm "Đánh dấu chưa đọc" mà chưa mở lại. */
+  markedUnreadIssues(issueIds: readonly string[]): Set<string>;
+  /** Chỉ đọc theo lô (230): bản ghi Quan tâm tay của mọi người xem, theo issue. Issue không ai bấm thì vắng. */
+  listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>>;
+  /** Chỉ đọc theo lô (230): `Issue.lastTranslatedAt` của các issue có giá trị. */
+  listLastTranslatedAt(issueIds: readonly string[]): Map<string, string>;
+  /** Chỉ đọc theo lô (228): cỡ chữ (byte) của mọi content của các issue đã cho, không nạp chữ. Chia lô 500 id mỗi câu truy vấn. */
+  contentBytesOf(issueIds: readonly string[]): number;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
   /** Chèn hoặc cập nhật (theo `Content.id`), kèm chỉ mục mention `Content.mentions` (105); không xoá content nào. */

@@ -2,6 +2,7 @@ import type { ProjectKey } from "./github-view.ts";
 import type { CloseRule } from "./close-rule.ts";
 import type { PollRecordStatus } from "./poll-record.ts";
 import type { AssigneeSet } from "./assignee-change.ts";
+import type { BoardScan } from "./board-scan.ts";
 
 /** Khoá ổn định của project suy từ cấu hình: `<ownerType>:<owner>/<number>`. */
 export function trackedProjectId(ref: ProjectKey): string {
@@ -44,6 +45,8 @@ export interface TrackedProject extends CloseRule {
    * project, Gỡ board, poll. Mặc định theo đường ghi (`defaultRestricted`), admin đổi bằng `SetProjectRestricted`.
    */
   readonly restricted: boolean;
+  /** Đang quét, tạm dừng, hay chờ quét bù (018). */
+  readonly scan: BoardScan;
 }
 
 /** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */
@@ -101,6 +104,8 @@ export interface IssueBoard extends ProjectIssue {
   readonly status: string | null;
   /** Project đang theo dõi (`removedAt = null`). */
   readonly projectActive: boolean;
+  /** Project đang theo dõi và đang được quét (018): `false` thì `closed`, `onBoard`, `status` là của lúc tạm dừng. */
+  readonly projectScanned: boolean;
   /** Project đã lấy mốc. */
   readonly projectBaselined: boolean;
 }
@@ -128,6 +133,20 @@ export interface StoredIssue {
    * GitHub). Vắng mặt = đang mở, hoặc đang đóng mà chưa ghi. `saveIssue` không đặt trường này, chỉ `setIssueClosed` và `startClosedSince`.
    */
   readonly closedSince?: string;
+  /**
+   * 230: lần cuối app dọn nội dung (body, comment và bản dịch của chúng) của issue này. Còn giữ sau khi có người tải lại, cho tới khi issue mở lại và
+   * được dịch bù; muốn biết nội dung có đang thiếu không thì hỏi `hasCleanedContents`. `contentsLoaded` vẫn là `true`: issue này từng được tải, không
+   * phải issue chỉ có mốc. `saveIssue` không đụng; chỉ `cleanContents` và `restoreContents`.
+   */
+  readonly contentsCleanedAt?: string;
+  /** 230: lần cuối có người tự tải nội dung (không phải poll). `saveIssue` không đụng; chỉ `setContentsFetched`. */
+  readonly contentsFetchedAt?: string;
+}
+
+/** 230 "Issue đã dọn": nội dung đã bị dọn và chưa ai tải lại từ lúc đó. */
+export function hasCleanedContents(issue: Pick<StoredIssue, "contentsCleanedAt" | "contentsFetchedAt">): boolean {
+  const { contentsCleanedAt: cleaned, contentsFetchedAt: fetched } = issue;
+  return cleaned !== undefined && (fetched === undefined || Date.parse(fetched) < Date.parse(cleaned));
 }
 
 /** Hiệu lực `issue.listening ?? true`. */
