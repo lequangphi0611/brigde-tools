@@ -4,13 +4,13 @@ Tài liệu cho người cài và chạy app trên máy Mac để bàn làm serv
 
 Phần dùng chung với Windows (tài khoản, link mời, Kho bí mật AI, Worklog Assistant, ý nghĩa từng dòng log) ở `docs/operations/README.md`. Chỗ nào ở đó ghi `bridge-tools.cmd <lệnh>` thì trên Mac gõ `~/bridge-tools/bridge-tools <lệnh>`; `%LOCALAPPDATA%\gh-issue-translator` là `~/.local/share/gh-issue-translator`.
 
-**Chưa có trên macOS:** thông báo của hệ điều hành (`app.log` có `[toast] FAIL` cho mỗi issue mới; chuông trong app vẫn chạy).
+**Chưa có trên macOS:** thông báo của hệ điều hành (`app.log` có `[toast] FAIL` cho mỗi issue mới; chuông trong app vẫn chạy). Việc nặng như ổ sắp đầy hay sao lưu lỗi cũng không có thông báo: xem trang "Cần xử lý" và số trên menu.
 
 ## Chuẩn bị
 
 Quy tắc: **công cụ chạy được trong Terminal lúc cài thì chạy được trong app nền.** Lệnh cài chép PATH của Terminal vào `service.json`.
 
-1. **Node.js ≥ 22.13, pnpm, `gh`, `claude`.** Kiểm: `node -v`, `pnpm -v`, `gh --version`, `claude --version`.
+1. **Node.js ≥ 22.13, pnpm, `gh`, `claude`.** Nên dùng Node từ 22.16: bản cũ hơn thì trang Dữ liệu không có dung lượng của từng loại. Kiểm: `node -v`, `pnpm -v`, `gh --version`, `claude --version`.
 
    | Công cụ | Có Homebrew | Không có Homebrew, không có quyền admin |
    |---|---|---|
@@ -157,7 +157,7 @@ Về bản trước một bước, ngay sau một lần deploy. Khi nào giữ D
 
 1. Mở `~/bridge-tools/releases`, chọn id bản muốn chạy (thư mục có `apps/app/web/dist/index.html`). Sửa `~/bridge-tools/current.txt` thành id đó, chép `releases/<id>/scripts/service/launcher.mjs` đè lên `~/bridge-tools/launcher.mjs`, xoá `~/bridge-tools/deploy.json`. Từ lúc này lệnh `bridge-tools` chạy bằng code của bản đó.
 2. `~/bridge-tools/bridge-tools stop`. Vẫn lỗi thì `launchctl kill SIGKILL gui/$(id -u)/local.bridge-tools`, rồi mở Activity Monitor tắt nốt `node` của app.
-3. Cần khôi phục DB (`service.log` báo `schema_too_new`): làm bước 3 và 4 ở phần A của mục "Khôi phục từ bản sao" trong `docs/operations/README.md`. **Chỉ đụng vào các file `app.db*` khi `http://localhost:4317` không còn trả lời và Activity Monitor không còn `node` của app**, không thì DB có thể hỏng.
+3. Cần khôi phục DB (`service.log` báo `schema_too_new`): làm bước 3, 4 và 5 ở phần A của mục "Khôi phục từ bản sao" trong `docs/operations/README.md` (bước 5 tắt tự log, để app không ghi lại lên Jira theo dữ liệu cũ). **Chỉ đụng vào các file `app.db*` khi `http://localhost:4317` không còn trả lời và Activity Monitor không còn `node` của app**, không thì DB có thể hỏng.
 4. `~/bridge-tools/bridge-tools start`, rồi xem `status` và trang `/status`.
 
 ### Gỡ rồi cài lại mà giữ dữ liệu
@@ -184,7 +184,7 @@ App chỉ chạy **sau khi có người đăng nhập vào màn hình Mac**, vì
 
 | Việc | Cài ở đâu | Ghi chú |
 |---|---|---|
-| Chống ngủ | System Settings > Energy > **Prevent automatic sleeping when the display is off** | Tắt màn hình vẫn được. Máy ngủ thì app ngừng poll và máy khác không vào được |
+| Chống ngủ | System Settings > Energy > **Prevent automatic sleeping when the display is off** | Tắt màn hình vẫn được. Máy ngủ thì app ngừng poll, tự log không chạy đúng giờ (thức dậy mới log bù, quá 24 giờ thì bỏ lỡ) và máy khác không vào được |
 | Tự bật lại khi có điện | System Settings > Energy > **Start up automatically after a power failure**, hoặc **Start up when power is connected** ở máy mới | Tên và lựa chọn hiện ra tuỳ máy |
 | Tự đăng nhập | System Settings > Users & Groups > **Automatically log in as** | **FileVault bật thì không tự đăng nhập được**: sau khi mất điện phải có người tới máy mở khoá, rồi app mới chạy |
 

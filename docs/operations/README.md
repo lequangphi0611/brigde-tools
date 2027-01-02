@@ -478,7 +478,7 @@ Dùng khi lệnh in `rollback=failed` / `revert=failed`, hoặc `bridge-tools.cm
 
 1. Dừng app: `bridge-tools.cmd stop` (hoặc Task Scheduler: End task "Bridge Tools"; Task Manager: tắt `node.exe` của app).
 2. Mở `<installRoot>\releases`, chọn id bản muốn chạy (tên `YYYYMMDD-HHmmss`, thư mục có `apps\app\web\dist\index.html`). Sửa `<installRoot>\current.txt` thành id đó (một dòng, không thêm chữ khác) và chép `releases\<id>\scripts\service\launcher.mjs` đè `<installRoot>\launcher.mjs`. Xoá `<installRoot>\deploy.json`.
-3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): chép riêng thư mục `backups`, rồi làm bước 3 và 4 ở phần A của mục "Khôi phục từ bản sao" (chuyển ba file `app.db*` hiện có sang chỗ khác, **đừng xoá**: việc gõ sau giờ sao lưu chỉ còn ở đó), chọn bản `<dataDir>\backups\app-<…>.db` lấy lúc deploy. Bản sao DB chỉ nên chép khi app đã dừng.
+3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): chép riêng thư mục `backups`, rồi làm bước 3 và 4 ở phần A của mục "Khôi phục từ bản sao" (chuyển ba file `app.db*` hiện có sang chỗ khác, **đừng xoá**: việc gõ sau giờ sao lưu chỉ còn ở đó), chọn bản `<dataDir>\backups\app-<…>.db` lấy lúc deploy. Bản sao DB chỉ nên chép khi app đã dừng. Chép xong thì làm bước 5 ở đó (tắt tự log) rồi mới chạy lại.
 4. Chạy lại: `bridge-tools.cmd start` (hoặc Task Scheduler Run), kiểm `status` và `/status`.
 
 Không còn cách nào: gỡ (`uninstall`) và cài lại từ zip (mục "Cài lần đầu"); `dataDir` giữ nguyên.
@@ -603,14 +603,16 @@ Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành m�
 | Biến CA/proxy (`NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`…) và file CA | Đặt trên máy mới trước khi chạy lệnh; lệnh `pack` nêu tên các biến đang đặt. Máy cũ dùng `NODE_OPTIONS=--use-system-ca` thì lệnh không nêu: trên Mac đặt `NODE_USE_SYSTEM_CA=1` |
 | `backups`, các bản cài cũ | Còn trên máy cũ; muốn giữ thì chép riêng |
 
-**Quay về Windows:** gỡ app trên Mac trước: `~/bridge-tools/bridge-tools uninstall` (dữ liệu trên Mac được giữ). Chỉ `stop` thì chưa đủ: app Mac tự chạy lại ở lần đăng nhập sau. Rồi trên Windows:
+**Quay về Windows:** gỡ app trên Mac trước: `~/bridge-tools/bridge-tools uninstall` (dữ liệu trên Mac được giữ). Chỉ `stop` thì chưa đủ: app Mac tự chạy lại ở lần đăng nhập sau.
+
+**Rồi tắt tự log trên Windows trước khi chạy lại app**: dữ liệu ở đó là lúc đóng gói, app có thể ghi lên Jira lần nữa những gì máy Mac đã ghi. App Windows đang dừng sẵn, nên chỉ làm bước 2 của mục "Dừng tự log của mọi người" trên `app.db` của Windows. Báo `no such table` thì bỏ qua. Xong thì chạy:
 
 ```powershell
 Enable-ScheduledTask -TaskName 'Bridge Tools'
 C:\tools\bridge-tools\bridge-tools.cmd start
 ```
 
-App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, và dữ liệu tách làm hai. Muốn sang Mac lần nữa thì đóng gói lại; trên Mac đổi tên thư mục dữ liệu cũ trước, lệnh khôi phục sẽ nhắc.
+App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, cùng tự log lên Jira, và dữ liệu tách làm hai. Ai dùng tự log thì so nháp với Jira rồi mới bật lại, như mục "Khôi phục từ bản sao". Muốn sang Mac lần nữa thì đóng gói lại; trên Mac đổi tên thư mục dữ liệu cũ trước, lệnh khôi phục sẽ nhắc.
 
 **Đóng gói lại** (quên mật khẩu, mất file): chạy lại `pack`, không phải bật lại tác vụ.
 
